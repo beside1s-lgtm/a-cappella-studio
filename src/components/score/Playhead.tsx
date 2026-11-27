@@ -1,0 +1,69 @@
+import { useEffect, useRef } from 'react';
+import { useMixer } from '../../store/mixerStore';
+import { engine } from '../../audio/engine';
+import { columnRegistry, xForTick } from './columnRegistry';
+
+const RUNNING = new Set(['countIn', 'playing', 'recording']);
+
+/**
+ * Playback line over the score. Positioned directly in the DOM from a
+ * requestAnimationFrame loop on the engine clock, so playback never re-renders
+ * the score or any React tree.
+ */
+export function Playhead({ containerRef }: { containerRef: React.RefObject<HTMLDivElement | null> }) {
+  // Also shown while paused, at the paused position.
+  const running = useMixer((s) => RUNNING.has(s.transport) || (s.transport === 'stopped' && s.pausedSec !== null));
+  const recording = useMixer((s) => s.transport === 'recording' || s.transport === 'countIn');
+  const lineRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!running) return;
+    let raf = 0;
+    let lastMeasure = -1;
+    const step = () => {
+      const line = lineRef.current;
+      const box = containerRef.current;
+      const pos = engine.getPlayhead();
+      if (line && box && pos) {
+        const entry = columnRegistry.get(pos.measureIndex);
+        if (entry) {
+          const r = entry.el.getBoundingClientRect();
+          const b = box.getBoundingClientRect();
+          const x = r.left - b.left + xForTick(entry.marks, pos.tick) * entry.scale;
+          line.style.transform = `translate(${x}px, ${r.top - b.top}px)`;
+          line.style.height = `${r.height}px`;
+          line.style.display = 'block';
+        } else {
+          line.style.display = 'none';
+        }
+        if (pos.measureIndex !== lastMeasure) {
+          lastMeasure = pos.measureIndex;
+          // Follow playback: bring the row into view (also mounts virtualized columns).
+          for (const row of box.querySelectorAll<HTMLElement>('[data-first-measure]')) {
+            const first = Number(row.dataset.firstMeasure);
+            const last = Number(row.dataset.lastMeasure);
+            if (pos.measureIndex >= first && pos.measureIndex <= last) {
+              row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+              break;
+            }
+          }
+        }
+      }
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(raf);
+      if (lineRef.current) lineRef.current.style.display = 'none';
+    };
+  }, [running, containerRef]);
+
+  return (
+    <div
+      ref={lineRef}
+      aria-hidden="true"
+      className={`pointer-events-none absolute left-0 top-0 z-10 w-0.5 ${recording ? 'bg-red-500' : 'bg-emerald-500'}`}
+      style={{ display: 'none', willChange: 'transform' }}
+    />
+  );
+}

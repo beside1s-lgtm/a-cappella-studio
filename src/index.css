@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #FAF9F6;
+  --color-ink: #1E293B;
+  --color-stage: #0F172A;
+  --color-panel: #1E293B;
+}
+
+html, body, #root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: Inter, "Segoe UI", "Malgun Gothic", system-ui, sans-serif;
+  color: #E2E8F0;
+  background: #0F172A;
+  -webkit-font-smoothing: antialiased;
+}
+
+.score-column svg {
+  display: block;
+  overflow: visible;
+}

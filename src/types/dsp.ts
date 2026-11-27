@@ -1,0 +1,153 @@
+/**
+ * Stage 3 types: MP3 melody extraction, automatic harmony and take correction.
+ *
+ * Nothing here changes the score model (VoiceTrack / Measure / NoteEvent) or
+ * VoiceRecording. Generated notes enter the score through the normal undoable
+ * project update; correction results are derived audio kept in a runtime cache,
+ * so the original take blob is never modified.
+ */
+
+/* ------------------------------------------------------------------ */
+/* Take correction                                                     */
+/* ------------------------------------------------------------------ */
+
+/** Per-voice pitch / timing correction. Keyed by VoiceTrack.id. */
+export interface VoiceCorrectionSettings {
+  /** false plays the original take (non-destructive bypass). */
+  enabled: boolean;
+  /** 0..1 share of the pitch error (against the voice's score notes) that is removed. */
+  pitchStrength: number;
+  /** 0..1 share of the onset timing error that is removed. */
+  timingStrength: number;
+}
+
+export const DEFAULT_CORRECTION: VoiceCorrectionSettings = {
+  enabled: false,
+  pitchStrength: 0.3,
+  timingStrength: 0.3,
+};
+
+/** Cross-voice loudness matching and output protection. */
+export interface LevelSettings {
+  autoLevel: boolean;
+  /** Target loudness of the active (non-silent) part of every take, in dBFS RMS. */
+  targetDbfs: number;
+  /** Brick-wall style limiter on the master output. */
+  limiter: boolean;
+}
+
+export const DEFAULT_LEVEL: LevelSettings = { autoLevel: true, targetDbfs: -16, limiter: true };
+
+/** Measured once per take (VoiceRecording.id). */
+export interface TakeLevel {
+  recordingId: string;
+  activeRmsDb: number;
+  peakDb: number;
+}
+
+/** Auto-level gain is limited to this many dB either way. */
+export const MAX_LEVEL_GAIN_DB = 18;
+
+export function levelGainDb(level: TakeLevel, targetDbfs: number): number {
+  if (!Number.isFinite(level.activeRmsDb)) return 0;
+  return Math.max(-MAX_LEVEL_GAIN_DB, Math.min(MAX_LEVEL_GAIN_DB, targetDbfs - level.activeRmsDb));
+}
+
+export interface CorrectionStats {
+  notes: number;
+  pitchCorrected: number;
+  timingCorrected: number;
+  /** Mean absolute pitch error before correction, in cents. */
+  meanPitchErrorCents: number;
+  /** Mean absolute onset error before correction, in ms. */
+  meanTimingErrorMs: number;
+}
+
+export type JobStatus = 'idle' | 'queued' | 'running' | 'done' | 'error';
+
+export interface CorrectionJob {
+  status: JobStatus;
+  /** 0..1 */
+  progress: number;
+  /** Settings signature the job (or its result) belongs to. */
+  key: string;
+  stats?: CorrectionStats;
+  error?: string;
+}
+
+/* ------------------------------------------------------------------ */
+/* Melody extraction                                                   */
+/* ------------------------------------------------------------------ */
+
+export interface MelodyExtractOptions {
+  startSec: number;
+  endSec: number;
+  /** null detects the tempo; a number tracks beats at that quarter-note tempo. */
+  fixedBpm: number | null;
+  /** Quantize grid in ticks (96 per quarter): 48 = eighth, 24 = sixteenth. */
+  gridTicks: number;
+  minMidi: number;
+  maxMidi: number;
+}
+
+/** A note on the tick grid; tick 0 is the first downbeat the extractor chose. */
+export interface GridNote {
+  startTick: number;
+  endTick: number;
+  midi: number;
+  lyric?: string;
+}
+
+export interface MelodyExtractResult {
+  bpm: number;
+  notes: GridNote[];
+  /** Major key that best fits the pitch histogram (key-signature name). */
+  keyGuess: string;
+  /** Seconds into the file where tick 0 lies. */
+  originSec: number;
+  analyzedSec: number;
+  voicedRatio: number;
+}
+
+/* ------------------------------------------------------------------ */
+/* Harmony                                                             */
+/* ------------------------------------------------------------------ */
+
+export type HarmonyRhythm = 'block' | 'pulse' | 'follow';
+export type ExistingPolicy = 'overwrite' | 'skip';
+
+export interface HarmonyVoiceSpec {
+  trackId: string;
+  name: string;
+  /** Sounding MIDI range the generator keeps the part inside. */
+  low: number;
+  high: number;
+}
+
+export interface HarmonyRequest {
+  /** Tonic pitch class of the major key signature. */
+  tonicPc: number;
+  /** Prefer flats when spelling chord names. */
+  preferFlats: boolean;
+  measureTicks: number;
+  beatTicks: number;
+  fromMeasure: number;
+  /** Exclusive. */
+  toMeasure: number;
+  /** Chord slots per measure (1 or 2). */
+  slotsPerMeasure: number;
+  /** Chord text per slot (index from fromMeasure); empty means suggest. */
+  chords: string[];
+  melody: { low: number; high: number; notes: GridNote[] };
+  voices: HarmonyVoiceSpec[];
+  rhythm: HarmonyRhythm;
+  syllable: string;
+  copyLyrics: boolean;
+}
+
+export interface HarmonyResult {
+  /** Final chord label per slot (user chords kept, empty slots filled). */
+  chords: string[];
+  voices: { trackId: string; notes: GridNote[] }[];
+  warnings: string[];
+}

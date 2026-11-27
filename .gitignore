@@ -1,0 +1,10 @@
+node_modules
+dist
+*.local
+*.tsbuildinfo
+_print-test/
+.tmp-test/
+.claude/settings.local.json
+.env
+.env.*
+*.log
