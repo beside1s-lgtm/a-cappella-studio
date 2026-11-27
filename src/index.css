@@ -24,8 +24,38 @@ body {
   overflow: visible;
 }
 
-/* Header rows (data-rows set by useBalancedRows in HeaderBar.tsx).
-   1 = one row; a = A | B C; b = A B | C; 3 = one group per row; m = measuring natural widths. */
+/* Header rows & label density (data-rows / data-labels set by useBalancedRows in HeaderBar.tsx).
+   rows: 1 = one row; a = A | B C; b = A B | C; 3 = one group per row; m = measuring natural widths.
+   labels: full = all labels + roomier padding; compact = hide secondary labels; tight = icon-only New + compact title. */
+.hdr {
+  column-gap: 0.25rem;
+  padding-inline: 0.5rem;
+}
+.hdr[data-labels='full'] {
+  column-gap: 0.5rem;
+  padding-inline: 0.75rem;
+}
+.hdr-label,
+.hdr-new-label {
+  display: none;
+}
+.hdr[data-labels='full'] .hdr-label,
+.hdr[data-labels='full'] .hdr-new-label,
+.hdr[data-labels='compact'] .hdr-new-label {
+  display: inline;
+}
+.hdr-seg-btn {
+  padding-inline: 0.25rem;
+}
+.hdr[data-labels='full'] .hdr-seg-btn {
+  padding-inline: 0.5rem;
+}
+.hdr[data-labels='full'] .hdr-fill {
+  gap: 0.5rem;
+}
+.hdr[data-labels='tight'] .hdr-fill {
+  gap: 0.25rem;
+}
 .hdr-group {
   display: flex;
   flex: 0 0 auto;
@@ -34,6 +64,33 @@ body {
   column-gap: inherit;
   row-gap: inherit;
   min-width: 0;
+}
+.hdr[data-rows='1'],
+.hdr[data-rows='1'] .hdr-group,
+.hdr[data-rows='1'] .hdr-files,
+.hdr[data-rows='1'] .hdr-fill,
+.hdr[data-rows='m'] .hdr-group,
+.hdr[data-rows='m'] .hdr-files,
+.hdr[data-rows='m'] .hdr-fill {
+  flex-wrap: nowrap;
+}
+.hdr[data-rows='1'] .hdr-files,
+.hdr[data-rows='1'] .hdr-fill {
+  flex-shrink: 0;
+}
+.hdr[data-rows='1'] .hdr-first {
+  flex: 0 1 auto;
+}
+.hdr-title {
+  width: 9rem;
+  min-width: 5.5rem;
+}
+.hdr[data-rows='1'] .hdr-title {
+  flex: 0 1 9rem;
+  width: 9rem;
+}
+.hdr[data-rows='m'][data-labels='tight'] .hdr-title {
+  width: 5.5rem;
 }
 .hdr-break {
   display: none;
@@ -67,9 +124,11 @@ body {
   flex: 1 1 auto;
   justify-content: space-between;
 }
-/* The song title soaks up the spare width of its row, so the file buttons stay together. */
+/* Cap the song title in multi-row mode so it does not stretch across the whole top row. */
 .hdr:is([data-rows='a'], [data-rows='b'], [data-rows='3']) .hdr-title {
-  flex: 1 1 9rem;
+  flex: 0 1 12rem;
+  width: auto;
+  min-width: 5.5rem;
 }
 /* Phone width: the file buttons get a row of their own, so spread them too. */
 .hdr[data-rows='3'] .hdr-files {

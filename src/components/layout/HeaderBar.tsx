@@ -79,11 +79,11 @@ function SamulMeter({ tempo, timeSignature }: { tempo: number; timeSignature: Ti
   return (
     <>
       <label className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs text-slate-400" title={t('Beat tempo: beats a minute (one beat = one box)')}>
-        <span className="hidden 2xl:inline">{t('Beat tempo')}</span>
+        <span className="hdr-label">{t('Beat tempo')}</span>
         <TempoField value={Math.round(tempo / (per / 2))} onCommit={(v) => a.setTempo(Math.round(v * (per / 2)))} />
       </label>
       <label className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs text-slate-400" title={t('Row frame')}>
-        <span className="hidden 2xl:inline">{t('Row frame')}</span>
+        <span className="hdr-label">{t('Row frame')}</span>
         <select
           value={frame?.id ?? ''}
           onChange={(e) => {
@@ -130,12 +130,12 @@ const FileControls = memo(function FileControls() {
     <div className="hdr-files flex flex-wrap items-center gap-1">
       <button type="button" onMouseDown={keep} onClick={() => setNewOpen(true)} className={toolBtn} title={t('New project')}>
         <FileIcon size={14} />
-        <span className="hidden xl:inline">New</span>
+        <span className="hdr-new-label">New</span>
       </button>
       {newOpen && <NewProjectDialog onClose={() => setNewOpen(false)} />}
       <button type="button" onMouseDown={keep} onClick={openProjectFile} className={toolBtn} title={t('Open a project, MIDI or MusicXML file (Ctrl+O)')}>
         <FolderIcon size={14} />
-        <span className="hidden 2xl:inline">{t('Open')}</span>
+        <span className="hdr-label">{t('Open')}</span>
       </button>
       <button type="button" onMouseDown={keep} onClick={saveProjectFile} className={toolBtn} title={t('Save project file (Ctrl+S)')} aria-label={t('Save')}>
         <DownloadIcon size={14} />
@@ -163,7 +163,7 @@ const FileControls = memo(function FileControls() {
         title={t('Team folder: share recordings per voice through a Drive folder')}
       >
         <CloudIcon size={14} />
-        <span className="hidden 2xl:inline">{t('Team folder')}</span>
+        <span className="hdr-label">{t('Team folder')}</span>
       </button>
       {team && (
         <Suspense fallback={null}>
@@ -329,36 +329,53 @@ function LanguageMenu({ lang }: { lang: Lang }) {
 }
 
 type HeaderRows = '1' | 'a' | 'b' | '3';
+type HeaderLabels = 'full' | 'compact' | 'tight';
 
 /**
- * Picks how the header's three groups (song + file, transport, song settings) break into rows:
- * one row when everything fits, otherwise the two-row split whose longer row is shortest
- * ('a' = A | B C, 'b' = A B | C), else three rows. Rows are then stretched edge to edge in CSS.
- * Measures the groups at natural width ('m') and sets data-rows directly, so React never resets it.
+ * Picks how the header's three groups (song + file, transport, song settings) fit:
+ * keeps everything on one row first by stepping labels/padding down (full -> compact -> tight),
+ * and only wraps into balanced rows ('a' = A | B C, 'b' = A B | C, else 3 rows) when even tight
+ * single-row cannot fit. Measures natural widths ('m') and sets data-* directly on the header.
  */
 function useBalancedRows(ref: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const layout = () => {
-      el.dataset.rows = 'm';
       const groups = [...el.querySelectorAll<HTMLElement>(':scope > .hdr-group')];
-      if (groups.length !== 3) return void (el.dataset.rows = '1');
-      const [wa, wb, wc] = groups.map((g) => g.getBoundingClientRect().width);
-      const cs = getComputedStyle(el);
-      const gap = parseFloat(cs.columnGap) || 0;
-      const room = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) + 0.5;
-      const sep = 2 * gap + 1; // a divider and the extra gap it brings
-      let rows: HeaderRows;
-      if (wa + wb + wc + 2 * sep <= room) rows = '1';
-      else {
-        const a = Math.max(wa, wb + wc + sep);
-        const b = Math.max(wa + wb + sep, wc);
-        const fitA = a <= room;
-        const fitB = b <= room;
-        rows = fitA && fitB ? (a <= b ? 'a' : 'b') : fitA ? 'a' : fitB ? 'b' : '3';
+      if (groups.length !== 3) {
+        el.dataset.rows = '1';
+        el.dataset.labels = 'compact';
+        return;
       }
+      const measure = (labels: HeaderLabels) => {
+        el.dataset.rows = 'm';
+        el.dataset.labels = labels;
+        const cs = getComputedStyle(el);
+        const gap = parseFloat(cs.columnGap) || 0;
+        const room = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) + 0.5;
+        const sep = 2 * gap + 1; // a divider and the extra gap it brings
+        const [wa, wb, wc] = groups.map((g) => g.getBoundingClientRect().width);
+        return { wa, wb, wc, sep, room };
+      };
+
+      for (const labels of ['full', 'compact', 'tight'] as const) {
+        const { wa, wb, wc, sep, room } = measure(labels);
+        if (wa + wb + wc + 2 * sep <= room) {
+          el.dataset.rows = '1';
+          el.dataset.labels = labels;
+          return;
+        }
+      }
+
+      const { wa, wb, wc, sep, room } = measure('compact');
+      const a = Math.max(wa, wb + wc + sep);
+      const b = Math.max(wa + wb + sep, wc);
+      const fitA = a <= room;
+      const fitB = b <= room;
+      const rows: HeaderRows = fitA && fitB ? (a <= b ? 'a' : 'b') : fitA ? 'a' : fitB ? 'b' : '3';
       el.dataset.rows = rows;
+      el.dataset.labels = 'compact';
     };
     layout();
     // A timer, not requestAnimationFrame: rAF never fires while the window is hidden.
@@ -399,12 +416,12 @@ export const HeaderBar = memo(function HeaderBar() {
   useBalancedRows(headerRef);
 
   return (
-    // Never scrolls: on narrow screens the three groups split into balanced rows (see useBalancedRows).
+    // Never scrolls: keeps one row when possible, and splits into balanced rows only when narrow (see useBalancedRows).
     <header
       ref={headerRef}
-      className="hdr flex min-h-14 shrink-0 flex-wrap items-center gap-x-1 gap-y-1.5 overflow-hidden whitespace-nowrap border-b border-slate-800 bg-[#0F172A] px-2 py-[11px] 2xl:gap-x-2 2xl:px-3"
+      className="hdr flex min-h-14 shrink-0 flex-wrap items-center gap-y-1.5 overflow-hidden whitespace-nowrap border-b border-slate-800 bg-[#0F172A] py-[11px]"
     >
-      <div className="hdr-group">
+      <div className="hdr-group hdr-first">
       <img src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="SSS" title="School Score Studio" className="h-7 w-7 shrink-0 rounded-md" draggable={false} />
 
       <input
@@ -412,7 +429,7 @@ export const HeaderBar = memo(function HeaderBar() {
         onChange={(e) => a.setTitle(e.target.value)}
         aria-label={t('Song title')}
         title={title}
-        className={`${fieldCls} hdr-title w-36 min-w-[4rem] shrink font-medium`}
+        className={`${fieldCls} hdr-title font-medium`}
       />
       <select
         value={mode}
@@ -450,12 +467,12 @@ export const HeaderBar = memo(function HeaderBar() {
       ) : (
         <>
       <label className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs text-slate-400" title={t('Tempo')}>
-        <span className="hidden 2xl:inline">{t('Tempo')}</span>
+        <span className="hdr-label">{t('Tempo')}</span>
         <TempoField value={tempo} onCommit={(v) => a.setTempo(v)} />
       </label>
 
       <label className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs text-slate-400" title={t('Time')}>
-        <span className="hidden 2xl:inline">{t('Time')}</span>
+        <span className="hdr-label">{t('Time')}</span>
         <select
           value={`${timeSignature.beats}/${timeSignature.beatValue}`}
           onChange={(e) => {
@@ -473,7 +490,7 @@ export const HeaderBar = memo(function HeaderBar() {
       </label>
 
       <label className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs text-slate-400" title={t('Key')}>
-        <span className="hidden 2xl:inline">{t('Key')}</span>
+        <span className="hdr-label">{t('Key')}</span>
         <select
           value={keySignature}
           onChange={(e) => a.setKeySignature(e.target.value as KeySignature)}
@@ -490,7 +507,7 @@ export const HeaderBar = memo(function HeaderBar() {
       )}
 
       <div className="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs text-slate-400">
-        <span className="mr-1 hidden 2xl:inline">{t('Bars')}</span>
+        <span className="hdr-label mr-1">{t('Bars')}</span>
         <button
           type="button"
           onClick={() => a.removeLastMeasure()}

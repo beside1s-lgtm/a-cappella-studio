@@ -53,7 +53,7 @@ function Segmented<T extends string>({
           title={o.title ? t(o.title) : undefined}
           onMouseDown={keep}
           onClick={() => onChange(o.id)}
-          className={`whitespace-nowrap rounded px-1 text-xs 2xl:px-2 transition-colors disabled:opacity-40 ${
+          className={`hdr-seg-btn whitespace-nowrap rounded text-xs transition-colors disabled:opacity-40 ${
             value === o.id ? 'bg-slate-700 font-semibold text-white' : 'text-slate-400 hover:text-slate-200'
           }`}
         >
@@ -108,7 +108,7 @@ export const TransportControls = memo(function TransportControls() {
     'flex h-8 w-8 items-center justify-center rounded-md border border-slate-700 bg-slate-900 transition-colors disabled:opacity-35';
 
   return (
-    <div className="hdr-fill flex flex-wrap items-center gap-1.5 2xl:gap-2">
+    <div className="hdr-fill flex flex-wrap items-center gap-1.5">
       <div className="flex items-center gap-1">
         <button
           type="button"
