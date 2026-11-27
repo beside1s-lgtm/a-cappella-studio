@@ -146,7 +146,7 @@ export async function buildStemZip(opts: StemOptions, progress?: Progress): Prom
   }
   const info = [
     `${project.title}`,
-    tr('Exported {date} by A Cappella Studio', { date: new Date().toISOString() }),
+    tr('Exported {date} by School Score Studio', { date: new Date().toISOString() }),
     tr('Tempo {bpm} BPM (quarter notes), time {ts}, key {key} major', {
       bpm: project.tempo,
       ts: `${project.timeSignature.beats}/${project.timeSignature.beatValue}`,

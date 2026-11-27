@@ -38,13 +38,15 @@ export function Playhead({ containerRef }: { containerRef: React.RefObject<HTMLD
         }
         if (pos.measureIndex !== lastMeasure) {
           lastMeasure = pos.measureIndex;
-          // Follow playback: bring the row into view (also mounts virtualized columns).
-          for (const row of box.querySelectorAll<HTMLElement>('[data-first-measure]')) {
-            const first = Number(row.dataset.firstMeasure);
-            const last = Number(row.dataset.lastMeasure);
-            if (pos.measureIndex >= first && pos.measureIndex <= last) {
-              row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-              break;
+          // Follow playback along the line: when the bar leaves the view, bring it to the left edge
+          // (this also mounts bars that were not drawn yet).
+          const slot = box.querySelector<HTMLElement>(`[data-measure="${pos.measureIndex}"]`);
+          const view = box.parentElement;
+          if (slot && view) {
+            const s = slot.getBoundingClientRect();
+            const v = view.getBoundingClientRect();
+            if (s.right > v.right - 24 || s.left < v.left) {
+              slot.scrollIntoView({ inline: 'start', block: 'nearest', behavior: 'smooth' });
             }
           }
         }

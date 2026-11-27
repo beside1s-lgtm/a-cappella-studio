@@ -1,21 +1,35 @@
 import { useEffect, useRef, useState } from 'react';
 import { useEditor } from '../../store/projectStore';
-import { createDefaultProject, createEnsembleProject, ENSEMBLE_TEMPLATES, numberedNames, VOICE_PRESETS } from '../../lib/factory';
+import {
+  createDefaultProject,
+  createEnsembleProject,
+  createSamulProject,
+  ENSEMBLE_TEMPLATES,
+  numberedNames,
+  SAMUL_FRAMES,
+  VOICE_PRESETS,
+} from '../../lib/factory';
 import { useT } from '../../i18n';
 import { CloseIcon } from '../icons';
 import type { ProjectMode } from '../../types/score';
 
-/** New project: a cappella (five voices) or an instrumental ensemble from a line-up. */
-export function NewProjectDialog({ onClose }: { onClose: () => void }) {
+/** New project: a cappella (five voices), an instrumental ensemble from a line-up, or samulnori. */
+export function NewProjectDialog({ onClose, initialMode, fromModeSwitch }: { onClose: () => void; initialMode?: ProjectMode; fromModeSwitch?: boolean }) {
   const t = useT();
   const current = useEditor((s) => s.project.mode ?? 'acappella');
-  const [mode, setMode] = useState<ProjectMode>(current);
+  const [mode, setMode] = useState<ProjectMode>(initialMode ?? current);
   const [template, setTemplate] = useState(ENSEMBLE_TEMPLATES[0].id);
+  const [frame, setFrame] = useState(SAMUL_FRAMES[0].id);
   const panelRef = useRef<HTMLDivElement>(null);
   useEffect(() => panelRef.current?.focus(), []);
 
   const create = () => {
-    const project = mode === 'orchestra' ? createEnsembleProject(template) : createDefaultProject(8, false);
+    const project =
+      mode === 'orchestra'
+        ? createEnsembleProject(template)
+        : mode === 'samulnori'
+          ? createSamulProject(frame)
+          : createDefaultProject(8, false);
     useEditor.getState().loadProject(project, t('New project (Ctrl+Z to go back)'));
     onClose();
   };
@@ -25,7 +39,7 @@ export function NewProjectDialog({ onClose }: { onClose: () => void }) {
       type="button"
       onClick={() => setMode(m)}
       aria-pressed={mode === m}
-      className={`flex-1 rounded-lg border p-3 text-left ${
+      className={`min-w-0 rounded-lg border p-3 text-left ${
         mode === m ? 'border-blue-500 bg-blue-500/10' : 'border-slate-700 bg-slate-900 hover:border-slate-500'
       }`}
     >
@@ -36,7 +50,7 @@ export function NewProjectDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center whitespace-normal bg-black/60 p-4"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
       onKeyDown={(e) => e.key === 'Escape' && onClose()}
     >
@@ -46,7 +60,7 @@ export function NewProjectDialog({ onClose }: { onClose: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-label={t('New project')}
-        className="w-full max-w-lg rounded-xl border border-slate-700 bg-[#0F172A] shadow-2xl outline-none"
+        className="w-full max-w-2xl rounded-xl border border-slate-700 bg-[#0F172A] shadow-2xl outline-none"
       >
         <div className="flex h-12 items-center border-b border-slate-800 px-4">
           <h2 className="text-sm font-semibold text-slate-100">{t('New project')}</h2>
@@ -60,10 +74,37 @@ export function NewProjectDialog({ onClose }: { onClose: () => void }) {
           </button>
         </div>
         <div className="space-y-3 p-4">
-          <div className="flex gap-2">
+          {fromModeSwitch && (
+            <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs leading-relaxed text-amber-200">
+              {t('Samulnori uses a grid score with strokes instead of notes, so switching to or from it starts a new project. The current song can be brought back with Ctrl+Z after creating.')}
+            </p>
+          )}
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             {choice('acappella', 'A cappella', 'Soprano, alto, tenor, baritone and bass voices with lyrics')}
             {choice('orchestra', 'Instrumental ensemble (orchestra)', 'Instrument parts in score order, with their own clefs, ranges and sounds')}
+            {choice('samulnori', 'Samulnori', 'Kkwaenggwari, jing, janggu and buk on a grid score with gueum syllables')}
           </div>
+          {mode === 'samulnori' && (
+            <div className="space-y-2">
+              <label className="flex items-center gap-2 text-xs text-slate-400">
+                {t('Row frame')}
+                <select
+                  value={frame}
+                  onChange={(e) => setFrame(e.target.value)}
+                  className="h-8 flex-1 rounded-md border border-slate-700 bg-slate-900 px-2 text-sm text-slate-100 outline-none focus:border-blue-500"
+                >
+                  {SAMUL_FRAMES.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {t(x.name)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="text-xs leading-relaxed text-slate-400">
+                {t('One row is one jangdan. A beat is a box; its cells are split by dotted lines. The frame can be changed later in the header.')}
+              </p>
+            </div>
+          )}
           {mode === 'orchestra' && (
             <div className="space-y-2">
               <label className="flex items-center gap-2 text-xs text-slate-400">

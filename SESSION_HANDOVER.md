@@ -1,6 +1,6 @@
-# SESSION HANDOVER - A Cappella Studio
+# SESSION HANDOVER - School Score Studio (SSS, 옛 이름 A Cappella Studio)
 
-마지막 갱신: 2026-11-23 (1단계 코어 + 저장/실행 취소/빔 + 2단계 재생/오버더빙/합창 그리드 + 3단계 MP3 멜로디/자동 화음/녹음 보정 + 4단계 내보내기/공유 + 한국어/영어 UI + 팀 폴더 협업 저장소)
+마지막 갱신: 2026-11-27 (사물놀이, 셈여림, 도돌이표 그리기, 화음 검사 포함 / 1단계 코어 + 저장/실행 취소/빔 + 2단계 재생/오버더빙/합창 그리드 + 3단계 MP3 멜로디/자동 화음/녹음 보정 + 4단계 내보내기/공유 + 한국어/영어 UI + 팀 폴더 협업 저장소)
 
 ## 1. 현재 상태 요약
 
@@ -34,10 +34,10 @@
 
 정의 위치: `src/types/score.ts`
 
-- `ScoreProject` - `mode?`(`'acappella'`|`'orchestra'`, 없으면 아카펠라), 제목, 작곡자, `arranger?`(편곡자), 템포, 박자(`TimeSignature`), 조표(`KeySignature`, 장조 이름), `measureCount`, `tracks`
+- `ScoreProject` - `mode?`(`'acappella'`|`'orchestra'`|`'samulnori'`, 없으면 아카펠라), 제목, 작곡자, `arranger?`(편곡자), 템포, 박자(`TimeSignature`), 조표(`KeySignature`, 장조 이름), `measureCount`, `tracks`, `sections?`(사물놀이 가락: 시작 줄, 장단 이름 `jangdan?`, 제목, 템포 표기, 머리 표시, 박 묶음)
 - `VoiceTrack` - `id`, `name`, `preset`, `clef`(`treble`/`treble_8vb`/`alto`/`bass`/`bass_8vb`/`percussion`; `alto`=가온음자리표(비올라), `bass_8vb`=적힌 음보다 한 옥타브 낮게 소리남(콘트라베이스)), `range`(MIDI low/high 또는 null), `measures`
-- `Measure` - `id`, `events`
-- `NoteEvent` - `kind`(note/rest), `pitch`, `duration`(w/h/q/8/16/32), `dots`(0-2), `tieToNext`, `slurStart` / `slurEnd`(슬러 시작/끝 표시, 선택 항목), `lyric`
+- `Measure` - `id`, `events`, `marks?`(사물놀이만: 대/중/소 배지와 칸 위치, 줄 반복 ×N, 줄 끝 메모)
+- `NoteEvent` - `kind`(note/rest), `pitch`, `duration`(w/h/q/8/16/32), `dots`(0-2), `tieToNext`, `slurStart` / `slurEnd`(슬러 시작/끝 표시, 선택 항목), `lyric`, 사물놀이만 `grace?`(앞 꾸밈음 타법 코드, 시간 없음), `shade?`(궁채 음영, 쉼표에도), `accent?`(`'up'` ▲ / `'down'` ▼)
 
 규칙:
 1. 음높이는 항상 **실음(sounding pitch)** 으로 저장. `treble_8vb`/`bass_8vb` 표시 시 렌더러가 +1옥타브 처리.
@@ -52,6 +52,10 @@ src/
   types/score.ts              핵심 데이터 타입
   lib/music.ts                음높이/조표/길이(틱) 계산, 음자리표 옵션, 음역 판정
   lib/factory.ts              id 생성, 성부 프리셋(권장 음역), 데모 프로젝트
+  lib/dynamics.ts             셈여림: 단계별 dB(mf = 0), 쐐기 조각, 재생 음량 곡선, MIDI 세기
+  lib/repeats.ts              도돌이표/이동 기호: 마디 표시 정리, 1·2번 괄호 모양, D.C./D.S. 문구, 재생 순서(playOrder)
+  audio/unroll.ts             재생 순서대로 타임라인 펼치기(반복 마디 복사, 셈여림 곡선 이동)
+  harmony/check.ts            손으로 쓴 악보의 화음 검사(병행 5도/8도, 불협화음, 성부 교차)와 가장 작은 수정 제안
   store/projectStore.ts       Zustand 스토어: 커서, 입력 명령, 성부/프로젝트 액션
   store/fileActions.ts        새 프로젝트 / 파일 열기 / 파일 저장 (헤더 버튼과 단축키 공용)
   lib/persistence.ts          직렬화, 파일 검증/정규화, localStorage 자동 저장, 파일 다운로드/선택
@@ -70,7 +74,15 @@ src/
   components/export/PrintScorePanel.tsx 악보 인쇄 칸: 작곡/편곡 입력, 인쇄(PDF 저장) 버튼
   components/layout/NewProjectDialog.tsx 새 프로젝트: 아카펠라 / 기악합주(편성 선택)
   print/printLayout.ts        인쇄 악보 배치(A4, 여백 15mm, 시스템 나누기, 쪽 나누기, 겹침 방지)와 그리기
-  print/printScore.ts         인쇄용 쪽을 문서에 만들고 window.print() 호출, 끝나면 제거
+  print/printScore.ts         인쇄용 쪽을 문서에 만들고 window.print() 호출, 끝나면 제거 (사물놀이는 samulnori/printSamul.ts)
+  samulnori/strokes.ts        사물놀이 타법표: 코드(음높이로 저장), 구음, 키, GM 드럼 번호, 세기, 합성 소리
+  samulnori/grid.ts           칸 모델(한 칸 = 8분음표, 반 칸 = 16분음표), 줄 읽기/쓰기, 표시(배지, 반복, 메모), 가락
+  samulnori/render.ts         칸 악보 배치(악기별/장단별)와 SVG 그리기, 편집 화면과 인쇄가 같이 씀
+  samulnori/printSamul.ts     사물놀이 A4 쪽 나누기
+  samulnori/samulStore.ts     칸 커서와 편집 동작(본 편집 상태에 새 프로젝트를 써서 되돌리기 유지)
+  samulnori/keys.ts           사물놀이 키 입력
+  components/samulnori/       SamulScoreView(칸 악보 편집 화면), SamulToolbar(타법 버튼, 표시, 가락 설정)
+  audio/samulVoice.ts         꽹과리/징/장구/북 합성 소리(연습용 근사)
   i18n/index.ts               UI 언어 스토어(useLang), t()/useT(), 언어 목록
   i18n/ko.ts                  한국어 사전 (키 = 코드 안의 영어 문구)
   types/dsp.ts                3단계 타입: VoiceCorrectionSettings, LevelSettings, TakeLevel, GridNote, HarmonyRequest/Result
@@ -112,6 +124,8 @@ src/
     layout/InputToolbar.tsx   하단 h-12: 길이, 쉼표 모드, 임시표, 점, 이음줄, 가사, 상태 표시
     score/ScoreView.tsx       행 배치 + 뷰포트 기반 렌더링
     score/scoreGeometry.ts    붙임줄/이음줄 계산(편집 화면과 인쇄 악보가 같이 씀)
+    score/drawDynamics.ts     셈여림 띠(단계, 크레셴도/디미누엔도 쐐기, 음표 강세) 그리기, 편집 화면과 인쇄 공용
+    score/drawRepeats.ts      도돌이표 세로줄(|: :|)과 표시 띠(1.·2. 괄호, 세뇨, 코다, Fine, To Coda, D.C./D.S., ×N) 그리기, 편집 화면과 인쇄 공용
     score/MeasureColumn.tsx   마디 열(모든 성부의 같은 마디) 단위 메모 컴포넌트 + 가사 입력창
     score/renderColumn.ts     VexFlow 렌더링 (음표, 임시표, 점, 빔, 붙임줄, 가사, 경고, 커서)
     score/layout.ts           레이아웃 상수, 줄바꿈 알고리즘
@@ -176,7 +190,7 @@ src/
 ## 7. 성능 설계
 
 - **마디 열 단위 메모화**: `MeasureColumn`은 해당 마디 객체, 음자리표/음역, 폭, 커서(그 마디에 있을 때만 전달)가 바뀔 때만 VexFlow를 다시 그림. 음표 하나를 입력하면 보통 1개 열만 재렌더링.
-- **뷰포트 기반 렌더링**: 각 행은 `IntersectionObserver`(rootMargin 600px)로 가시 영역 근처일 때만 열을 마운트. 커서가 있는 행은 항상 렌더링.
+- **긴 한 줄 편집 화면**: 오선 악보 편집기(아카펠라/합주, 파트 집중 포함)는 줄바꿈 없이 모든 마디를 자연 폭으로 한 줄에 이어 그리고 가로 스크롤한다(`layoutLine`). 성부 이름은 왼쪽에 고정, 모든 마디에 번호. 마디는 `IntersectionObserver`(rootMargin 600px 1200px)로 가시 영역 근처일 때만 그리고, 커서가 있는 마디는 항상 그린다. 재생 중에는 재생 마디가 화면 밖으로 나가면 왼쪽 끝으로 스크롤. 사물놀이 편집기도 악기마다 한 줄, 칸 폭 40px 고정, 마디 사이 틈과 끝 칸 없이 이어 그린다(반복 수와 줄 메모는 마디 끝 위쪽). 인쇄는 각자 A4 줄바꿈 레이아웃(printLayout.ts, printSamul.ts)을 그대로 쓴다.
 - **폭 계산 캐시**: VexFlow `preCalculateMinTotalWidth`로 측정한 마디 최소 폭을 `WeakMap`(마디 객체 키)에 캐시.
 - **입력 핸들러 분리**: `KeyboardController`와 툴바 액션은 `useEditor.getState()`로 호출하여 스토어를 구독하지 않음. 각 패널은 필요한 조각만 `useShallow` 셀렉터로 구독.
 - 음역 이탈 개수는 트랙 객체 키 `WeakMap` 캐시.
@@ -330,3 +344,9 @@ src/
 33. 매니페스트를 읽는 동안 다른 사람이 올리면 다음 새로고침(30초 또는 버튼)에 반영됨. 실시간 알림 없음.
 34. 기악합주(오케스트라) 모드(2026-11-25, 승인 후 `ScoreProject.mode?`, `arranger?`, `VoicePreset` 악기 14종, `ClefType` `alto`/`bass_8vb` 추가, 스키마 1 그대로): 새 프로젝트 대화상자에서 아카펠라 또는 기악합주(현악 합주, 현악 4중주, 목관 5중주, 금관 5중주, 실내 관현악, 2관 편성) 선택. 헤더의 모드 선택으로 기존 곡도 전환(데이터는 그대로, 용어/파트 목록/인쇄 배치만 바뀜). 악기 프리셋(`lib/factory.ts` `VOICE_PRESETS`): 음역은 실음 기준 실용 음역, 음자리표(비올라 가온음, 콘트라베이스 `bass_8vb`), 자동 가이드 소리(GM 번호, `lib/instruments.ts`). 파트를 더하면 총보 순서(목관, 금관, 타악, 현악, `ORCHESTRA_ORDER`)대로 끼워 넣음. 기악합주 모드에서는 입력 도구줄의 가사 버튼을 숨김(L 키는 그대로). MusicXML/MIDI 가져오기는 악기 이름(영어/한국어/약어)을 프리셋으로 읽고, 파트 대부분이 악기면 기악합주 모드로 엶. MusicXML 내보내기/가져오기에서 가온음자리표와 F 8vb 처리. 제한: 실음(C) 악보만 지원. 클라리넷/호른/트럼펫의 이조 악보(적힌 음)는 아직 없음(파트별 이조 값과 조표 이조가 필요해 핵심 타입을 다시 바꿔야 함). 피아노 2단 보표, 타악기 세트 없음.
 35. 악보 인쇄/PDF(2026-11-25): 내보내기 대화상자 "악보 인쇄 (PDF)" -> 브라우저 인쇄 창에서 "PDF로 저장". 새 라이브러리 없음(한글 글꼴을 PDF에 넣을 필요가 없도록 브라우저 인쇄 사용). `@page { size: A4; margin: 0 }`이고 각 쪽이 15mm 안쪽 여백을 직접 가지므로 브라우저 머리글/바닥글이 붙지 않음. 첫 쪽에만 제목(가운데), 작곡(왼쪽), 편곡(오른쪽), 템포(첫 보표 위). 첫 시스템에만 파트 이름(기악합주는 다음부터 약어 Fl., Vln. I 등), 둘째 시스템부터 시작 마디 번호를 상자에, 2쪽부터 오른쪽 위에 쪽 번호. 합창은 전체 괄호와 보표별 세로줄, 기악합주는 악기군별 괄호와 악기군을 관통하는 세로줄. 마디 폭: VexFlow 최소 폭(덜 비례적인 간격 `softmaxFactor: 4`)에서 시작해 같은 보표의 가사 음절끼리 5단위 이상 떨어질 때까지 넓힘(가사 폭은 pt 기준으로 측정, VexFlow `setFont`의 숫자 크기는 pt). 보표 사이 간격은 그 시스템의 가장 낮은 음/기둥/이음줄과 가사 줄, 다음 보표의 가장 높은 음으로 정함. 시스템이 한 쪽에 안 들어가면 배율을 0.75에서 0.42까지 줄임(2관 편성 20파트는 0.47, 한 쪽에 한 시스템). 쪽마다 시스템을 고르게 벌림(간격당 최대 48px). 시험(헤드리스 Edge `--print-to-pdf`): 합창 5성부 40마디 -> A4 7쪽, 2관 편성 40마디 -> 10쪽, 배치 계산 쪽 수와 PDF 쪽 수 일치(넘침 없음), 가사 겹침 없음. 가사 붙임표(-)와 멜리스마 연장선은 아직 그리지 않음.
+36. 사물놀이 모드(2026-11-27, 승인 후 `ProjectMode` `'samulnori'`, `VoicePreset` `kkwaenggwari`/`jing`/`janggu`/`buk`, `NoteEvent.grace?`/`shade?`/`accent?`, `Measure.marks?`, `ScoreProject.sections?` 추가, 모두 선택 항목이라 스키마 1 그대로): 새 프로젝트 대화상자의 세 번째 선택. 오선 대신 교재식 칸 악보: 한 줄 = 한 장단(마디), 박은 실선 상자, 분박은 점선 칸, 줄 끝 짧은 마침 칸. 한 칸 = 8분음표라 3분박은 x/8(12/8 = 3분박 4박), 2분박은 x/4. 장단 틀 7가지(`SAMUL_FRAMES`), 헤더에서 박 템포(상자 하나 기준, 내부 템포는 4분음표)와 장단 틀을 바꿈. 타법은 드럼처럼 음높이 코드로 저장(`samulnori/strokes.ts`, 60-67 꽹과리, 70 징, 72-80 장구, 84-87 북). 사물놀이 마디는 늘 칸마다 8분음표 하나 또는 16분음표 둘로 채워 둠(`grid.ts` `readRow`가 다른 길이를 칸에 맞춤). 입력: 칸 클릭(타법 고르기 창, 같은 칸 다시 누르면 닫힘), 숫자 1-9 = 그 악기의 타법(도구줄 순서, 꽹과리 갱1 갠2 갯3 개4 작은개5 듭6 웃7 지8; 숫자패드도 됨), Shift+숫자 = 앞 꾸밈음, 0 빈 칸, / 반 칸 모드, 위/아래 화살표 ▲▼, - 음영, Alt+위/아래(또는 PageUp/PageDown) = 악기, Ctrl+좌우 = 줄. 표기: 푸터의 구음/부호 전환(화면과 인쇄, 브라우저에 기억). 가사(구호): L 키, 도구줄이나 고르기 창의 가사 버튼으로 커서 칸 밑 입력 칸을 엶(Space/Tab 다음 칸, Shift+Tab 앞 칸, Enter 마침, Esc 취소, 여러 낱말 붙여넣기는 칸마다 하나씩). 칸의 `NoteEvent.lyric`(반 칸이면 앞 반 칸)에 저장, 타법을 바꿔도 가사는 칸에 남음. 빈 칸 밑 가사를 위해 2026-11-27 승인 후 `persistence.ts`가 쉼표의 lyric도 읽음(스키마 1 그대로). 가사가 있는 악기 줄만 화면/인쇄에서 가사 줄만큼 높아짐. ▲▼와 꾸밈음은 커서 칸의 타법, 없으면 방금 친 타법에 붙음. 도구줄에서 대/중/소 배지(커서 칸 위), 줄 반복 ×N, 줄 끝 메모, 가락 시작(제목, 템포 표기, 표시와 × 반 ◁ ▷ ↗ ↘ 버튼, 박 묶음 예: 3 3 2 2 2). 배치: 악기별(교재처럼 가락마다 악기별로 모아 쓰고 이어지는 줄을 0/1/2단 들여씀) 또는 장단별(줄마다 네 악기를 위아래로). 편집 화면과 인쇄가 같은 그리기 코드. 인쇄: 가락 머리와 악기 이름은 다음 줄과 함께 넘기고, 장단별에서는 한 장단의 악기 줄들을 한 쪽에 둠. 재생: 내장 합성 소리(`audio/samulVoice.ts`), 세기 = 타법 x 배지(대 1, 중 0.8, 소 0.6, 다음 배지까지 유지) x ▲1.2/▼0.8, 꾸밈음은 45ms 앞. MIDI 내보내기는 10번 채널 GM 드럼 번호(덩은 64+37 두 음), 웃(막음)은 소리 없음. 사물놀이 모드에서는 파트 집중/합창 그리드 탭, 편곡 도구, 오선 입력 도구줄, MusicXML 내보내기를 숨기거나 막음. 모드 전환은 막음(사물놀이는 새 프로젝트로만; 음높이 데이터의 뜻이 달라서). 제한(2단계): 한 프로젝트의 장단 길이는 하나(줄마다 길이가 다른 길군악은 재생/녹음/MIDI 시간 계산을 바꿔야 함), ×N 반복은 표시만(재생은 한 번), 구호(글자 줄) 없음, MusicXML/MIDI 가져오기는 사물놀이로 읽지 않음, 교재 가락을 예제로 넣지 않음. 시험: 편집 화면 키 입력(반 칸, 꾸밈음, ▲, 음영, 배지, 반복, 가락) 데이터 확인, 저장/읽기 왕복 동일, MIDI 드럼 노트 생성, 재생 오류 없음, 헤드리스 Edge 인쇄 두 배치 각 A4 3쪽(git 제외 `_print-test/samul.html`). 소리는 귀로 확인하지 않음.
+37. 사물놀이 장단 이름(2026-11-27, `SamulSection.jangdan?` 선택 항목 추가, 스키마 1 그대로): 도구줄 '가락·장단 시작'을 켜면 첫 칸에 장단 이름 입력(휘모리, 자진모리, 동살풀이, 별달거리, 굿거리 등 제안 목록 + 자유 입력). 가락 머리 맨 앞에 테두리 상자로 굵게 적고, 그 뒤에 <가락 이름>, 템포 상자는 글자 뒤로 밀려 겹치지 않음. 장단이 바뀌는 줄마다 그 줄에서 가락을 시작하고 장단 이름을 적으면 됨. 편집 화면과 인쇄가 같은 `sectionSvg`를 씀. 표시 전용(재생 템포/박자는 바뀌지 않음). 시험: 1줄 휘모리 + 3줄 자진모리 표시, 새로고침 후 유지.
+38. 셈여림(이전 세션 작업, 2026-11-27, 문서 보충): `Measure.dyn?`(단계 ppp~fff, 크레셴도/디미누엔도), `NoteEvent.stress?`(악센트, sf, sfz, fp), 모두 선택 항목이라 스키마 1 그대로. 입력 도구줄의 셈여림/기타 기호 메뉴(`DynamicsMenu.tsx`). 재생 음량은 mf 기준 dB 곡선(`lib/dynamics.ts`), MIDI는 세기로. 합창은 보표 위, 기악합주는 보표 아래에 그림(편집 화면과 인쇄 공용 `drawDynamics.ts`). 브라우저 시험 기록은 이전 세션에 남지 않았음.
+39. 도돌이표와 이동 기호(2026-11-27, `ScoreProject.repeats?: Record<마디 번호, BarRepeat>` 선택 항목, 스키마 1 그대로, 사물놀이 제외): 입력 도구줄 Repeats 메뉴(`RepeatMenu.tsx`)에서 |:, :|(×N), 1·2번 괄호, 세뇨, 코다, Fine, To Coda, D.C./D.S. 재생은 `lib/repeats.ts` `playOrder` -> `audio/unroll.ts`로 펼침(D.C./D.S. 뒤에는 단순 반복 무시, 괄호는 마지막 번호, Fine에서 끝, To Coda는 코다로). 그리기(`drawRepeats.ts`, 편집 화면과 인쇄 공용): 세로줄은 VexFlow `REPEAT_BEGIN`/`REPEAT_END`(다음 마디가 |:이면 앞 마디 끝 세로줄을 지워 겹치지 않게, 여러 보표의 |: 위치는 `Stave.formatBegModifiers`로 맞춤), 첫 보표 위 표시 띠에 괄호(시작 갈고리, 다음 괄호가 이어지면 닫는 갈고리, 마지막 괄호는 열림), 세뇨/코다(마디 처음), 마디 끝 오른쪽 정렬 글자(Fine, To Coda + 코다 기호, D.S. al Coda / al Fine, :| 위 ×N). 편집 화면은 이를 위해 `COLUMN_TOP_PAD`를 16 -> 30으로 늘림(표시가 없어도 같은 높이). 인쇄는 표시가 있는 시스템만 첫 보표 위에 22단위를 더 두고, 악보 첫 마디의 세뇨/코다는 템포 표시 뒤로 비킴. 마디 끝 글자 폭만큼 마디를 넓힘(`repeatExtraWidth`). 시험(5174 미리보기, 시험 후 표시 지움): 8마디에 세뇨, |:, 1·2번 괄호, To Coda, Fine, ×3, 코다, D.S. al Coda를 넣어 편집 화면과 인쇄 배치(페이지에 직접 그려 확인) 모두 겹침 없음, 콘솔 오류 없음. 실제 PDF 인쇄, 기악합주 악기군 세로줄과 |:가 만나는 모양은 확인하지 않음. MusicXML 내보내기에는 도돌이표 기호를 넣지 않음. MIDI 내보내기는 재생과 같은 순서로 펼쳐서 씀(`interop/midi.ts` `playSlots`: 마디마다 재생 위치로 옮긴 복사본, 붙임줄로 마디선을 넘는 음은 재생 순서가 적힌 순서와 어긋나는 곳에서 자름, 세기와 가사는 적힌 위치 기준). 그래서 반복이 있는 곡의 MIDI를 다시 가져오면 펼친 악보가 됨(도돌이표 기호 없음). 고친 버그(`playOrder`): 1번 괄호의 :|에서 되돌아간 뒤 두 번째 지나갈 때 '괄호 구간 안' 상태가 남아 있어 돌아간 마디에서 새 구간이 시작된 것으로 처리 -> 1번 괄호를 다시 연주하던 것을 되돌아갈 때 상태를 지우도록 고침(앱 재생에도 적용). 시험: 괄호/단순 반복/×3/1·2·3번 괄호/두 구간/D.S. al Coda 재생 순서, 괄호+Fine+D.C. 곡의 MIDI 왕복 음 목록이 예상과 동일, 반복 마디선을 넘는 붙임줄 음이 첫 번째는 잘리고 두 번째는 이어짐.
+40. 화음 검사(이전 세션 작업, 문서 보충): 편곡 도구 패널의 검사 탭(`CheckTool.tsx`, `harmony/check.ts`). 병행 5도/8도(동음 포함), 해결되지 않은 불협화음(경과음/보조음/계류음/전타음 등은 제외), 이웃 성부 교차를 찾고 새 문제를 만들지 않는 가장 작은 음 이동을 제안. 불협화음 수정은 묻고 고침. 브라우저 시험 기록은 이전 세션에 남지 않았음.
+41. 앱 이름과 데스크톱 설치(2026-11-27): 화면에 보이는 이름을 School Score Studio(약칭 SSS)로 바꿈(탭 제목, 헤더 아이콘, 오류 문구, MusicXML `software`, 스템 README, 브리지 스크립트 주석, README, package 이름 `school-score-studio`). 호환을 위해 저장 형식 이름(`acappella-studio-project`/`-bundle`/`-folder`/`-bridge`), localStorage 키(`acs.*`, `accacord.*`), 캐시 이름은 그대로 둠(바꾸면 예전 파일/자동 저장본/팀 폴더를 못 읽음). GitHub 저장소 이름도 그대로. 아이콘: 사용자가 준 이미지에서 둥근 사각형만 잘라(흰 배경, 그림자, 오른쪽 아래 반짝이 표시 제외) `public/icons/`(16/32/48/192/512 둥근 투명 배경, maskable 192/512와 apple-touch-icon은 모서리 없이 꽉 채움), `public/favicon.ico`. 설치 방식은 사용자 선택으로 웹앱 설치(PWA)를 먼저, 앱이 완성되면 설치 파일(.exe, Electron 등)을 따로 만들기로 함. `public/manifest.webmanifest`(standalone, 색 #0F172A, `file_handlers`로 .acs.json/MIDI/MusicXML 열기), `src/pwa.ts`(배포 빌드에서만 `sw.js` 등록; 설치 앱으로 연 파일은 `launchQueue` -> `fileActions.openFile`), `vite.config.ts`의 `serviceWorker` 플러그인이 빌드 때 `dist/sw.js`를 만듦(빌드 파일 전부 + `PUBLIC_FILES` 미리 저장, 페이지는 네트워크 우선/오프라인이면 저장본, 해시 파일은 캐시 우선, 사운드폰트는 엔진 자체 캐시라 제외). public에 파일을 더하면 `PUBLIC_FILES`에도 넣을 것. 개발 서버에서는 서비스 워커를 쓰지 않음. `.claude/launch.json`에 `preview`(4173) 추가. 시험: 빌드 통과, 생성된 sw.js 문법 검사, 개발 서버에서 manifest 읽기와 아이콘 4종 크기, favicon, 헤더 아이콘, 탭 제목 확인. 다른 대화의 서버가 한도를 채워 배포 빌드 미리보기를 띄우지 못해서 실제 설치 버튼, 오프라인 열기, 파일 연결은 아직 확인 못 함. 학생들이 설치하려면 https 배포(예: GitHub Pages, 하위 경로면 `base` 설정 필요)가 필요함.

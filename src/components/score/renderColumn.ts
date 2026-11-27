@@ -1,11 +1,13 @@
 import {
   Accidental,
   Annotation,
+  Articulation,
   Barline,
   Beam,
   Dot,
   Formatter,
   GhostNote,
+  Modifier,
   Renderer,
   type RenderContext,
   Stave,
@@ -34,6 +36,10 @@ import {
   measureTicks,
 } from '../../lib/music';
 import { isCrossNotehead } from '../../lib/drums';
+import type { HairpinPiece } from '../../lib/dynamics';
+import { drawDynamics } from './drawDynamics';
+import { drawCaesuras, drawCue } from './drawDirections';
+import { drawRepeatMarks, setRepeatBarlines, type BarRepeatView } from './drawRepeats';
 import { COLORS, COLUMN_TOP_PAD, LYRIC_OFFSET, ROW_START_PAD, STAVE_OFFSET, TRACK_HEIGHT } from './layout';
 
 export interface TrackRenderInput {
@@ -49,6 +55,12 @@ export interface TrackRenderInput {
   selected: { from: number; to: number } | null;
   /** Parts of slurs that pass through this measure. */
   slurs: SlurPiece[];
+  /** This bar's piece of a crescendo / decrescendo wedge. */
+  hairpin: HairpinPiece | null;
+  /** Units the dynamics band moves away from the staff to clear high / low notes. */
+  dynShift: number;
+  /** Same, for the band above the staff (Solo / Tutti of ensemble parts). */
+  aboveShift: number;
 }
 
 /**
@@ -83,6 +95,10 @@ export interface ColumnRenderOptions {
   timeSignature: TimeSignature;
   scale: number;
   cursor: ColumnCursor | null;
+  /** Dynamics under the staff (ensemble); a cappella writes them above, clear of the lyrics. */
+  dynamicsBelow: boolean;
+  /** Repeat barlines and marks of this bar (all parts), or null. */
+  repeat: BarRepeatView | null;
 }
 
 export interface HitTrack {
@@ -154,10 +170,12 @@ export function buildNote(
   if (e.kind === 'rest' || !e.pitch) {
     const n = new StaveNote({ keys: [restKey(clef)], duration: `${e.duration}r`, dots: e.dots, clef: vfClef });
     for (let i = 0; i < e.dots; i++) Dot.buildAndAttach([n], { all: true });
+    if (e.fermata) addFermata(n);
     return n;
   }
   const key = writtenKey(e.pitch, clef);
   const n = new StaveNote({ keys: [key], duration: e.duration, dots: e.dots, clef: vfClef, auto_stem: true });
+  if (e.fermata) addFermata(n);
   // Accidentals are shown relative to key signature and to earlier notes in the bar.
   // Percussion staff positions carry no key signature or accidentals.
   if (clef === 'percussion') {
@@ -174,6 +192,11 @@ export function buildNote(
   for (let i = 0; i < e.dots; i++) Dot.buildAndAttach([n], { all: true });
   if (e.lyric) reserveLyricSpace(n, e.lyric);
   return n;
+}
+
+/** Fermata above the note or rest, clear of the staff and the note. */
+function addFermata(n: StaveNote) {
+  n.addModifier(new Articulation('a@a').setPosition(Modifier.Position.ABOVE), 0);
 }
 
 /**
@@ -347,11 +370,15 @@ export function renderColumn(el: HTMLDivElement, opts: ColumnRenderOptions): Col
       else if (t.clef === 'bass_8vb') stave.addClef('bass', 'default', '8vb');
       else stave.addClef(VF_CLEF[t.clef]);
       if (t.clef !== 'percussion') stave.addKeySignature(keySignature);
-      if (i === 0) stave.setMeasure(opts.measureIndex + 1);
     }
+    // Every bar is numbered: the editor shows the score as one long line.
+    if (i === 0) stave.setMeasure(opts.measureIndex + 1);
     if (opts.showTimeSig) stave.addTimeSignature(`${timeSignature.beats}/${timeSignature.beatValue}`);
     return stave;
   });
+
+  setRepeatBarlines(staves, opts.repeat, opts.isRowEnd, false);
+  if (opts.repeat?.r?.start && staves.length > 1) Stave.formatBegModifiers(staves);
 
   // Align note start across voices so beats line up vertically.
   const noteStart = Math.max(...staves.map((s) => s.getNoteStartX()));
@@ -486,6 +513,28 @@ export function renderColumn(el: HTMLDivElement, opts: ColumnRenderOptions): Col
     // Slurs (pieces that leave or enter the bar meet their neighbours at the barline).
     const leftEdge = isRowStart ? noteStart - 6 : stave.getX();
     t.slurs.forEach((sp) => drawSlurPiece(ctx, stave, notes, sp, leftEdge));
+    drawCaesuras(ctx, events, notes, stave.getX() + stave.getWidth(), trackTop + STAVE_OFFSET, COLORS.ink);
+    // Ensemble parts write dynamics below the staff, so Solo / Tutti gets the band above.
+    if (opts.dynamicsBelow && t.measure.cue) {
+      drawCue(ctx, t.measure.cue, (events.length ? notes[0].getAbsoluteX() + 4 : noteStart + 4) - 6, trackTop + 19 - t.aboveShift, 14, COLORS.ink);
+    }
+
+    // Dynamics band.
+    drawDynamics(ctx, {
+      y: trackTop + (opts.dynamicsBelow ? 91 + t.dynShift : 19 - t.dynShift),
+      left: events.length ? notes[0].getAbsoluteX() + 4 : noteStart + 4,
+      right: stave.getX() + stave.getWidth(),
+      barLeft: isRowStart ? noteStart - 6 : stave.getX(),
+      dyn: t.measure.dyn,
+      hairpin: t.hairpin,
+      notes: events.map((e, ei) => ({
+        x: (notes[ei].getNoteHeadBeginX() + notes[ei].getNoteHeadEndX()) / 2,
+        stress: e.kind === 'note' ? e.stress : undefined,
+      })),
+      size: 14,
+      color: COLORS.ink,
+      cue: opts.dynamicsBelow ? undefined : t.measure.cue,
+    });
 
     // Lyrics on a shared baseline, range markers, hit targets.
     const centers: number[] = [];
@@ -545,6 +594,20 @@ export function renderColumn(el: HTMLDivElement, opts: ColumnRenderOptions): Col
       }
     }
   });
+
+  // Ending brackets, segno / coda and jump texts above the first staff.
+  if (opts.repeat && staves.length) {
+    const first = perTrack[0].notes[0];
+    drawRepeatMarks(ctx, {
+      y: COLUMN_TOP_PAD - 4,
+      barLeft: isRowStart ? noteStart - 6 : staves[0].getX(),
+      barRight: staves[0].getX() + staves[0].getWidth(),
+      startX: first ? first.getAbsoluteX() : noteStart + 4,
+      view: opts.repeat,
+      size: 13,
+      color: COLORS.ink,
+    });
+  }
 
   ctx.setFillStyle(COLORS.ink);
   return hit;

@@ -3,9 +3,14 @@ import type {
   Alter,
   ClefType,
   DurationValue,
+  DynamicLevel,
+  Hairpin,
   KeySignature,
   Measure,
+  MeasureDynamics,
+  NoteStress,
   NoteEvent,
+  PartCue,
   Pitch,
   ProjectMode,
   ScoreProject,
@@ -14,6 +19,7 @@ import type {
   VoicePreset,
   VoiceTrack,
 } from '../types/score';
+import { trimRepeats } from '../lib/repeats';
 import {
   createCustomTrack,
   createDefaultProject,
@@ -26,6 +32,7 @@ import {
 } from '../lib/factory';
 import {
   defaultCursorPitch,
+  eventTicks,
   isOutOfRange,
   keyAlterFor,
   measureCapacity,
@@ -133,6 +140,33 @@ interface EditorState {
   toggleSlur: () => void;
   deleteBackward: () => void;
   deleteForward: () => void;
+
+  // dynamics (staff modes)
+  /**
+   * Bars the dynamics buttons act on: the bars of the drag selection, else the
+   * cursor's bar. allParts: every part, else the selected / active part only.
+   */
+  /** Writes a level at the first target bar; the same level again removes it. */
+  setDynamicLevel: (level: DynamicLevel, allParts: boolean) => void;
+  /** Hairpin over every target bar; the same kind again removes it. */
+  setHairpin: (kind: Hairpin, allParts: boolean) => void;
+  /** Emphasis of the selected notes, else of the note just before the cursor; again removes it. */
+  setNoteStress: (stress: NoteStress) => void;
+  /** Removes levels, hairpins and note marks in the target bars. */
+  clearDynamics: (allParts: boolean) => void;
+
+  // ensemble directions (staff modes)
+  /**
+   * Fermata / caesura on the selected notes and rests, else on the event just
+   * before the cursor; again removes it. allParts: also on the events of the
+   * other parts at the same moment.
+   */
+  toggleFermata: (allParts: boolean) => void;
+  toggleCaesura: (allParts: boolean) => void;
+  /** Solo / Tutti at the first target bar (null removes it); the same cue again removes it. */
+  setCue: (cue: PartCue | null, allParts: boolean) => void;
+  /** Rehearsal mark at the first target bar; null or '' removes it. */
+  setRehearsal: (text: string | null) => void;
 
   // lyrics
   beginLyric: () => void;
@@ -334,6 +368,112 @@ export const useEditor = create<EditorState>()((set, get) => {
       for (let ei = from; ei <= to && ei < events.length; ei++) list.push({ mi, ei, e: events[ei] });
     }
     return list;
+  };
+
+  /** Bars and parts the dynamics buttons act on. */
+  const dynamicsTarget = (allParts: boolean) => {
+    const s = get();
+    const sel = s.selection;
+    let from = s.cursor.measureIndex;
+    let to = from;
+    if (sel) {
+      const [a, b] = orderedSelection(sel);
+      from = a.measureIndex;
+      to = b.measureIndex;
+    }
+    const partId = sel?.trackId ?? s.activeTrackId;
+    const tracks = allParts ? s.project.tracks : s.project.tracks.filter((t) => t.id === partId);
+    return { s, from, to, trackIds: tracks.map((t) => t.id) };
+  };
+
+  /** Rewrites the dyn of bars from..to of the given parts. */
+  const editDyn = (
+    project: ScoreProject,
+    trackIds: string[],
+    from: number,
+    to: number,
+    fn: (d: MeasureDynamics, mi: number) => MeasureDynamics,
+  ): ScoreProject => {
+    let out = project;
+    for (const id of trackIds) {
+      for (let mi = from; mi <= to; mi++) {
+        out = mapMeasure(out, id, mi, (m) => {
+          const next = fn({ ...m.dyn }, mi);
+          const { dyn: _old, ...rest } = m;
+          return next.level || next.hairpin ? { ...rest, dyn: next } : rest;
+        });
+      }
+    }
+    return out;
+  };
+
+  /**
+   * Events a fermata / caesura acts on. `main` = the clicked or selected ones;
+   * with allParts the events of the other parts sounding at the same moment
+   * (fermata: at the start of the event, caesura: at its end) are added.
+   */
+  const breathTargets = (allParts: boolean, at: 'start' | 'end') => {
+    const s = get();
+    let main: { trackId: string; mi: number; ei: number; e: NoteEvent }[] = [];
+    if (s.selection) {
+      const track = findTrack(s, s.selection.trackId);
+      if (track) main = selectedEvents(s.selection, track).map((x) => ({ trackId: track.id, ...x }));
+    } else {
+      const c = current();
+      if (c) main = [{ trackId: c.track.id, mi: s.cursor.measureIndex, ei: c.idx, e: c.event }];
+    }
+    const all = [...main];
+    if (allParts && main.length) {
+      const seen = new Set(main.map((x) => `${x.trackId}:${x.mi}:${x.ei}`));
+      const mainTrack = findTrack(s, main[0].trackId)!;
+      for (const x of main) {
+        let tick = 0;
+        mainTrack.measures[x.mi].events.slice(0, x.ei).forEach((e) => (tick += eventTicks(e)));
+        const point = at === 'start' ? tick : tick + eventTicks(x.e);
+        for (const t of s.project.tracks) {
+          if (t.id === x.trackId) continue;
+          let a = 0;
+          t.measures[x.mi]?.events.forEach((e, ei) => {
+            const b = a + eventTicks(e);
+            const hit = at === 'start' ? a <= point && point < b : a < point && point <= b;
+            a = b;
+            const key = `${t.id}:${x.mi}:${ei}`;
+            if (hit && !seen.has(key)) {
+              seen.add(key);
+              all.push({ trackId: t.id, mi: x.mi, ei, e });
+            }
+          });
+        }
+      }
+    }
+    return { s, main, all };
+  };
+
+  const toggleBreathMark = (flag: 'fermata' | 'caesura', allParts: boolean) => {
+    const { s, main, all } = breathTargets(allParts, flag === 'fermata' ? 'start' : 'end');
+    if (!main.length) {
+      set({ statusTone: 'warning', status: tr('Click a note or rest (or drag across them) first') });
+      return;
+    }
+    const remove = main.every((x) => x.e[flag]);
+    let project = s.project;
+    for (const x of all) {
+      project = mapEvent(project, x.trackId, x.mi, x.ei, (e) => {
+        const next = { ...e };
+        if (remove) delete next[flag];
+        else next[flag] = true;
+        return next;
+      });
+    }
+    const mark = flag === 'fermata' ? tr('Fermata') : tr('Caesura');
+    set({
+      project,
+      selection: s.selection ? { ...s.selection } : null,
+      statusTone: 'info',
+      status: remove
+        ? tr('Removed {mark} from {count} note(s)', { mark, count: all.length })
+        : tr('{mark} on {count} note(s)', { mark, count: all.length }),
+    });
   };
 
   const rangeStatus = (track: VoiceTrack, event: NoteEvent): string | null =>
@@ -637,6 +777,145 @@ export const useEditor = create<EditorState>()((set, get) => {
       });
     },
 
+    setDynamicLevel: (level, allParts) => {
+      const { s, from, trackIds } = dynamicsTarget(allParts);
+      const tracks = s.project.tracks.filter((t) => trackIds.includes(t.id));
+      const remove = tracks.every((t) => t.measures[from]?.dyn?.level === level);
+      set({
+        project: editDyn(s.project, trackIds, from, from, (d) => {
+          if (remove) delete d.level;
+          else d.level = level;
+          return d;
+        }),
+        selection: s.selection ? { ...s.selection } : null,
+        statusTone: 'info',
+        status: remove
+          ? tr('Removed {mark} from bar {bar}', { mark: level, bar: from + 1 })
+          : tr('{mark} from bar {bar}', { mark: level, bar: from + 1 }),
+      });
+    },
+
+    setHairpin: (kind, allParts) => {
+      const { s, from, to, trackIds } = dynamicsTarget(allParts);
+      const tracks = s.project.tracks.filter((t) => trackIds.includes(t.id));
+      let remove = true;
+      for (const t of tracks) for (let mi = from; mi <= to; mi++) if (t.measures[mi]?.dyn?.hairpin !== kind) remove = false;
+      const name = kind === 'cresc' ? tr('Crescendo') : tr('Decrescendo');
+      const bars = from === to ? `${from + 1}` : `${from + 1}-${to + 1}`;
+      set({
+        project: editDyn(s.project, trackIds, from, to, (d) => {
+          if (remove) delete d.hairpin;
+          else d.hairpin = kind;
+          return d;
+        }),
+        selection: s.selection ? { ...s.selection } : null,
+        statusTone: 'info',
+        status: remove
+          ? tr('Removed {mark} from bar {bar}', { mark: name, bar: bars })
+          : tr('{mark} over bar {bar}', { mark: name, bar: bars }),
+      });
+    },
+
+    setNoteStress: (stress) => {
+      const s = get();
+      let targets: { trackId: string; mi: number; ei: number; e: NoteEvent }[] = [];
+      if (s.selection) {
+        const track = findTrack(s, s.selection.trackId);
+        if (track) targets = selectedEvents(s.selection, track).map((x) => ({ trackId: track.id, ...x }));
+      } else {
+        const c = current();
+        if (c) targets = [{ trackId: c.track.id, mi: s.cursor.measureIndex, ei: c.idx, e: c.event }];
+      }
+      targets = targets.filter((x) => x.e.kind === 'note');
+      if (!targets.length) {
+        set({ statusTone: 'warning', status: tr('Click a note (or drag across notes) first') });
+        return;
+      }
+      const remove = targets.every((x) => x.e.stress === stress);
+      let project = s.project;
+      for (const x of targets) {
+        project = mapEvent(project, x.trackId, x.mi, x.ei, (e) => {
+          const { stress: _old, ...rest } = e;
+          return remove ? rest : { ...rest, stress };
+        });
+      }
+      const mark = stress === 'accent' ? tr('Accent') : stress;
+      set({
+        project,
+        selection: s.selection ? { ...s.selection } : null,
+        statusTone: 'info',
+        status: remove
+          ? tr('Removed {mark} from {count} note(s)', { mark, count: targets.length })
+          : tr('{mark} on {count} note(s)', { mark, count: targets.length }),
+      });
+    },
+
+    clearDynamics: (allParts) => {
+      const { s, from, to, trackIds } = dynamicsTarget(allParts);
+      let project = editDyn(s.project, trackIds, from, to, () => ({}));
+      for (const id of trackIds) {
+        for (let mi = from; mi <= to; mi++) {
+          const m = findTrack({ project }, id)?.measures[mi];
+          m?.events.forEach((e, ei) => {
+            if (!e.stress) return;
+            project = mapEvent(project, id, mi, ei, (x) => {
+              const { stress: _old, ...rest } = x;
+              return rest;
+            });
+          });
+        }
+      }
+      const bars = from === to ? `${from + 1}` : `${from + 1}-${to + 1}`;
+      set({
+        project,
+        selection: s.selection ? { ...s.selection } : null,
+        statusTone: 'info',
+        status: tr('Cleared dynamics in bar {bar}', { bar: bars }),
+      });
+    },
+
+    toggleFermata: (allParts) => toggleBreathMark('fermata', allParts),
+    toggleCaesura: (allParts) => toggleBreathMark('caesura', allParts),
+
+    setCue: (cue, allParts) => {
+      const { s, from, trackIds } = dynamicsTarget(allParts);
+      const tracks = s.project.tracks.filter((t) => trackIds.includes(t.id));
+      const remove = cue === null || tracks.every((t) => t.measures[from]?.cue === cue);
+      let project = s.project;
+      for (const id of trackIds) {
+        project = mapMeasure(project, id, from, (m) => {
+          const { cue: _old, ...rest } = m;
+          return remove ? rest : { ...rest, cue: cue! };
+        });
+      }
+      const name = cue === 'solo' ? 'Solo' : cue === 'tutti' ? 'Tutti' : 'Solo / Tutti';
+      set({
+        project,
+        selection: s.selection ? { ...s.selection } : null,
+        statusTone: 'info',
+        status: remove
+          ? tr('Removed {mark} from bar {bar}', { mark: name, bar: from + 1 })
+          : tr('{mark} from bar {bar}', { mark: name, bar: from + 1 }),
+      });
+    },
+
+    setRehearsal: (text) => {
+      const { s, from } = dynamicsTarget(true);
+      const clean = (text ?? '').trim().slice(0, 24);
+      const marks = { ...(s.project.rehearsal ?? {}) };
+      if (clean) marks[from] = clean;
+      else delete marks[from];
+      const { rehearsal: _old, ...rest } = s.project;
+      set({
+        project: Object.keys(marks).length ? { ...rest, rehearsal: marks } : rest,
+        selection: s.selection ? { ...s.selection } : null,
+        statusTone: 'info',
+        status: clean
+          ? tr('Rehearsal mark {mark} at bar {bar}', { mark: clean, bar: from + 1 })
+          : tr('Removed the rehearsal mark from bar {bar}', { bar: from + 1 }),
+      });
+    },
+
     deleteBackward: () => {
       const s = get();
       const track = findTrack(s, s.activeTrackId);
@@ -845,6 +1124,8 @@ export const useEditor = create<EditorState>()((set, get) => {
     },
     setMode: (mode) =>
       set((s) => {
+        // Samulnori stores strokes, not pitches: it is chosen for a new project only.
+        if (mode === 'samulnori' || s.project.mode === 'samulnori') return {};
         const { mode: _old, ...rest } = s.project;
         return { project: mode === 'orchestra' ? { ...rest, mode } : rest };
       }),
@@ -862,6 +1143,21 @@ export const useEditor = create<EditorState>()((set, get) => {
         measureCount: last,
         tracks: s.project.tracks.map((t) => ({ ...t, measures: t.measures.slice(0, last) })),
       };
+      if (project.sections) {
+        const kept = project.sections.filter((x) => x.measure < last);
+        if (kept.length) project.sections = kept;
+        else delete project.sections;
+      }
+      if (project.repeats) {
+        const kept = trimRepeats(project);
+        if (kept.repeats) project.repeats = kept.repeats;
+        else delete project.repeats;
+      }
+      if (project.rehearsal) {
+        const kept = Object.fromEntries(Object.entries(project.rehearsal).filter(([k]) => Number(k) < last));
+        if (Object.keys(kept).length) project.rehearsal = kept;
+        else delete project.rehearsal;
+      }
       const track = findTrack({ project }, s.activeTrackId)!;
       set({ project, cursor: clampCursor(track, s.cursor), lyricEdit: null });
     },

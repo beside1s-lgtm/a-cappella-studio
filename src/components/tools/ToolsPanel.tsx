@@ -3,13 +3,15 @@ import { useState } from 'react';
 import { MelodyTool } from './MelodyTool';
 import { HarmonyTool } from './HarmonyTool';
 import { CorrectionTool } from './CorrectionTool';
+import { CheckTool } from './CheckTool';
 import { CloseIcon } from '../icons';
 
-type Tab = 'melody' | 'harmony' | 'correct';
+type Tab = 'melody' | 'harmony' | 'check' | 'correct';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'melody', label: 'MP3 Melody' },
   { id: 'harmony', label: 'Harmony' },
+  { id: 'check', label: 'Harmony check' },
   { id: 'correct', label: 'Correction' },
 ];
 
@@ -60,6 +62,11 @@ export function ToolsPanel({ onClose }: { onClose: () => void }) {
         {visited.has('harmony') && (
           <div hidden={tab !== 'harmony'}>
             <HarmonyTool />
+          </div>
+        )}
+        {visited.has('check') && (
+          <div hidden={tab !== 'check'}>
+            <CheckTool />
           </div>
         )}
         {visited.has('correct') && (

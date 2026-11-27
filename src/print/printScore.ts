@@ -11,6 +11,9 @@ import {
   PAGE_W_MM,
   TITLE_BLOCK_H,
 } from './printLayout';
+import { drawSamulPage, paginateSamul } from '../samulnori/printSamul';
+import type { SamulOrder } from '../samulnori/render';
+import type { SamulNotation } from '../samulnori/strokes';
 
 /**
  * Printed score: builds A4 pages (15 mm margins) next to the app and opens the
@@ -59,7 +62,11 @@ export function removePrintPages(): void {
 }
 
 /** Builds the printable pages into the document (off screen) and returns their root. */
-export function buildPrintPages(project: ScoreProject): { root: HTMLElement; pages: number } {
+export function buildPrintPages(
+  project: ScoreProject,
+  samulOrder: SamulOrder = 'instrument',
+  samulNotation: SamulNotation = 'syllable',
+): { root: HTMLElement; pages: number } {
   removePrintPages();
   const style = document.createElement('style');
   style.id = STYLE_ID;
@@ -69,24 +76,43 @@ export function buildPrintPages(project: ScoreProject): { root: HTMLElement; pag
   root.id = ROOT_ID;
   document.body.appendChild(root);
 
-  const layout = layoutScore(project);
   const credits = creditLines(project);
+  const head = (number: number) => {
+    const h = el('div', 'ph');
+    if (number === 1) {
+      h.appendChild(el('div', 'pt', project.title.trim()));
+      const cr = el('div', 'pcr');
+      cr.appendChild(el('span', '', credits.composer));
+      cr.appendChild(el('span', '', credits.arranger));
+      h.appendChild(cr);
+    } else {
+      h.appendChild(el('div', 'pn', String(number)));
+    }
+    return h;
+  };
+
+  if (project.mode === 'samulnori') {
+    const { geo, pages } = paginateSamul(project, samulOrder, samulNotation);
+    for (const page of pages) {
+      const pp = el('div', 'pp');
+      const pc = el('div', 'pc');
+      pp.appendChild(pc);
+      root.appendChild(pp);
+      pc.appendChild(head(page.number));
+      const host = el('div', 'ps');
+      pc.appendChild(host);
+      drawSamulPage(host, project, geo, page, page.number === 1 ? TITLE_BLOCK_H : PAGE_NO_H);
+    }
+    return { root, pages: pages.length };
+  }
+
+  const layout = layoutScore(project);
   for (const page of layout.pages) {
     const pp = el('div', 'pp');
     const pc = el('div', 'pc');
     pp.appendChild(pc);
     root.appendChild(pp);
-    const head = el('div', 'ph');
-    if (page.number === 1) {
-      head.appendChild(el('div', 'pt', project.title.trim()));
-      const cr = el('div', 'pcr');
-      cr.appendChild(el('span', '', credits.composer));
-      cr.appendChild(el('span', '', credits.arranger));
-      head.appendChild(cr);
-    } else {
-      head.appendChild(el('div', 'pn', String(page.number)));
-    }
-    pc.appendChild(head);
+    pc.appendChild(head(page.number));
     const svgHost = el('div', 'ps');
     pc.appendChild(svgHost);
     // Drawn while attached, so VexFlow can measure its glyphs.
@@ -96,9 +122,13 @@ export function buildPrintPages(project: ScoreProject): { root: HTMLElement; pag
 }
 
 /** Opens the print dialog for the score; the pages are removed afterwards. */
-export async function printScore(project: ScoreProject): Promise<number> {
+export async function printScore(
+  project: ScoreProject,
+  samulOrder: SamulOrder = 'instrument',
+  samulNotation: SamulNotation = 'syllable',
+): Promise<number> {
   await document.fonts?.ready;
-  const { pages } = buildPrintPages(project);
+  const { pages } = buildPrintPages(project, samulOrder, samulNotation);
   const oldTitle = document.title;
   // Browsers suggest the document title as the PDF file name.
   document.title = project.title.trim() || oldTitle;

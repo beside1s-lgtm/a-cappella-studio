@@ -5,7 +5,7 @@
  * to cancel.
  */
 import { extractMelody } from './melody';
-import { vocalFocus } from './vocal';
+import { stereoFocus } from './vocal';
 import { midiToHz } from './math';
 import { measureLevel } from './level';
 import { correctTake } from './correct';
@@ -34,15 +34,16 @@ ctx.onmessage = (ev: MessageEvent<WorkerJob>) => {
       case 'melody': {
         let result;
         if (job.right) {
-          // Vocal emphasis: isolate the centre of the chosen range, then analyse that.
+          // Stereo position: isolate it within the chosen range, then analyse that.
           const sr = job.sampleRate;
           const s0 = Math.max(0, Math.floor(job.options.startSec * sr));
           const s1 = Math.min(job.pcm.length, Math.floor(job.options.endSec * sr));
-          const focus = vocalFocus(
+          const focus = stereoFocus(
             job.pcm.subarray(s0, s1),
             job.right.subarray(s0, s1),
             sr,
             midiToHz(job.options.minMidi),
+            job.pan ?? 'centre',
             progress,
           );
           const r = extractMelody(

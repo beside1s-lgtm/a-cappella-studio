@@ -2,7 +2,8 @@ import { memo, useState } from 'react';
 import { useEditor, countOutOfRange } from '../../store/projectStore';
 import type { ClefType, VoiceTrack } from '../../types/score';
 import { CLEF_OPTIONS, midiToName } from '../../lib/music';
-import { ADDABLE_PRESETS, ORCHESTRA_ORDER, VOICE_PRESETS } from '../../lib/factory';
+import { ADDABLE_PRESETS, ORCHESTRA_ORDER, SAMUL_PARTS, VOICE_PRESETS } from '../../lib/factory';
+import { isSamulPreset } from '../../samulnori/strokes';
 import { GuideSoundPanel, VoiceInstrument, VoiceMixer } from './VoiceMixer';
 import { ChevronDownIcon, ChevronUpIcon, GripIcon, PlusIcon, TrashIcon, WarningIcon } from '../icons';
 import { useT } from '../../i18n';
@@ -122,7 +123,10 @@ const TrackCard = memo(function TrackCard({
 
       <VoiceMixer trackId={track.id} />
 
-      {active && (
+      {active && isSamulPreset(track.preset) && (
+        <p className="mt-2 pl-5 text-[11px] text-slate-500">{t('Built-in samulnori sound')}</p>
+      )}
+      {active && !isSamulPreset(track.preset) && (
       <div className="mt-2 grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1.5 pl-5" onClick={(e) => e.stopPropagation()}>
         <span className="text-[11px] text-slate-500">{t('Clef')}</span>
         <select
@@ -203,8 +207,9 @@ function AddVoicePanel() {
   const a = useEditor.getState();
   const t = useT();
   const orchestra = useEditor((s) => s.project.mode === 'orchestra');
-  const addLabel = orchestra ? t('Add part') : t('Add voice');
-  const presets = orchestra ? ORCHESTRA_ORDER : ADDABLE_PRESETS;
+  const samul = useEditor((s) => s.project.mode === 'samulnori');
+  const addLabel = orchestra || samul ? t('Add part') : t('Add voice');
+  const presets = samul ? SAMUL_PARTS : orchestra ? ORCHESTRA_ORDER : ADDABLE_PRESETS;
 
   if (!open) {
     return (
@@ -238,7 +243,7 @@ function AddVoicePanel() {
           </button>
         ))}
       </div>
-      <form
+      {!samul && <form
         className="mt-2 flex gap-1"
         onSubmit={(e) => {
           e.preventDefault();
@@ -255,7 +260,7 @@ function AddVoicePanel() {
         <button type="submit" className="h-7 rounded bg-blue-600 px-2 text-xs font-medium text-white hover:bg-blue-500">
           {t('Add')}
         </button>
-      </form>
+      </form>}
     </div>
   );
 }
@@ -263,7 +268,7 @@ function AddVoicePanel() {
 export const VoiceSidebar = memo(function VoiceSidebar() {
   const tracks = useEditor((s) => s.project.tracks);
   const activeTrackId = useEditor((s) => s.activeTrackId);
-  const orchestra = useEditor((s) => s.project.mode === 'orchestra');
+  const orchestra = useEditor((s) => s.project.mode !== undefined && s.project.mode !== 'acappella');
   const [dragId, setDragId] = useState<string | null>(null);
   const [overIndex, setOverIndex] = useState<number | null>(null);
   const t = useT();

@@ -19,6 +19,7 @@ type Busy = { label: string; value: number } | null;
  */
 export function ExportDialog({ onClose }: { onClose: () => void }) {
   const tracks = useEditor((s) => s.project.tracks);
+  const samul = useEditor((s) => s.project.mode === 'samulnori');
   const recordings = useMixer((s) => s.recordings);
   const [opts, setOpts] = useState<StemOptions>({ sampleRate: 48000, bitDepth: 24, version: 'raw' });
   const [busy, setBusy] = useState<Busy>(null);
@@ -181,7 +182,8 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
               <button
                 type="button"
                 className={btnCls}
-                disabled={disabled}
+                disabled={disabled || samul}
+                title={samul ? t('MusicXML is not available for samulnori scores; use MIDI') : undefined}
                 onClick={() => run(async () => (downloadMusicXml(), [t('Saved MusicXML file')]))}
               >
                 {t('Export MusicXML')}

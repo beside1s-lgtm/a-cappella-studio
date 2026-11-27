@@ -1,29 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { VoiceTrack } from '../../types/score';
-import { slurPiecesFor, tieInFor, tieOutFor } from './scoreGeometry';
+import { dynamicsShiftFor, slurPiecesFor, tieInFor, tieOutFor } from './scoreGeometry';
+import { hairpinPieceFor } from '../../lib/dynamics';
 import { orderedSelection, useEditor, type NoteSelection } from '../../store/projectStore';
 import { MeasureColumn } from './MeasureColumn';
 import { Playhead } from './Playhead';
+import { barRepeatView, repeatExtraWidth } from './drawRepeats';
 import { measureMinWidth, type ColumnCursor, type TrackRenderInput } from './renderColumn';
-import { columnBodyWidth, COLUMN_TOP_PAD, LABEL_GUTTER, layoutRows, STAVE_OFFSET, TRACK_HEIGHT } from './layout';
+import { columnBodyWidth, COLUMN_TOP_PAD, LABEL_GUTTER, layoutLine, STAVE_OFFSET, TRACK_HEIGHT } from './layout';
 
 interface Props {
   /** Restrict to these track ids (part focus view); undefined shows all voices. */
   onlyTrackId?: string;
   scale: number;
-}
-
-function useContainerWidth(ref: React.RefObject<HTMLDivElement | null>) {
-  const [width, setWidth] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([entry]) => setWidth(Math.floor(entry.contentRect.width)));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [ref]);
-  return width;
 }
 
 /** True once the element is within (or near) the scroll viewport. */
@@ -34,7 +24,7 @@ function useNearViewport(ref: React.RefObject<HTMLDivElement | null>, root: Reac
     if (!el) return;
     const io = new IntersectionObserver(([entry]) => setNear(entry.isIntersecting), {
       root: root.current,
-      rootMargin: '600px 0px',
+      rootMargin: '600px 1200px',
     });
     io.observe(el);
     return () => io.disconnect();
@@ -53,10 +43,15 @@ function selectedIn(track: VoiceTrack, mi: number, sel: NoteSelection | null): {
   return to >= from ? { from, to } : null;
 }
 
+/**
+ * Staff score editor: all voices on one long line, every bar at its natural
+ * width, scrolling sideways (and down when there are many voices). Bars are
+ * drawn only near the visible area. Voice names stay pinned at the left.
+ * The printed score breaks lines for A4 itself (print/printLayout.ts).
+ */
 export function ScoreView({ onlyTrackId, scale }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
-  const width = useContainerWidth(innerRef);
 
   const project = useEditor((s) => s.project);
   const { activeTrackId, cursor, cursorPitch, restMode, lyricEdit, selection } = useEditor(
@@ -75,44 +70,71 @@ export function ScoreView({ onlyTrackId, scale }: Props) {
     [project.tracks, onlyTrackId],
   );
 
+  const repeatViews = useMemo(
+    () => Array.from({ length: project.measureCount }, (_, mi) => barRepeatView(project, mi)),
+    // Only the marks and the bar count matter; the views are compared by value in the columns.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [project.repeats, project.rehearsal, project.measureCount, project.mode],
+  );
+
   const bodyWidths = useMemo(() => {
     const out: number[] = [];
     for (let mi = 0; mi < project.measureCount; mi++) {
-      out.push(columnBodyWidth(tracks.map((t) => measureMinWidth(t.measures[mi], t.clef, project.keySignature))));
+      const body = columnBodyWidth(tracks.map((t) => measureMinWidth(t.measures[mi], t.clef, project.keySignature)));
+      out.push(Math.ceil(body + repeatExtraWidth(repeatViews[mi], body, 13)));
     }
     return out;
-  }, [tracks, project.measureCount, project.keySignature]);
+  }, [tracks, project.measureCount, project.keySignature, repeatViews]);
 
-  const available = Math.max(320, width - LABEL_GUTTER * scale - 8);
-  const rows = useMemo(
-    () => layoutRows(bodyWidths, project.keySignature, available, scale),
-    [bodyWidths, project.keySignature, available, scale],
-  );
+  const line = useMemo(() => layoutLine(bodyWidths, project.keySignature), [bodyWidths, project.keySignature]);
 
   const activeIndex = tracks.findIndex((t) => t.id === activeTrackId);
+  const height = (COLUMN_TOP_PAD + tracks.length * TRACK_HEIGHT) * scale;
+  const last = line.measures.length - 1;
 
   return (
-    <div ref={scrollRef} className="h-full overflow-auto bg-[#FAF9F6]">
-      <div ref={innerRef} className="relative mx-auto max-w-[1800px] px-4 py-6">
+    <div
+      ref={scrollRef}
+      className="h-full overflow-auto bg-[#FAF9F6]"
+      // Keeps bars scrolled into view clear of the pinned voice names.
+      style={{ scrollPaddingLeft: LABEL_GUTTER * scale + 8, scrollPaddingRight: 24 }}
+    >
+      <div ref={innerRef} className="relative w-max min-w-full py-6 pr-6">
         <Playhead containerRef={innerRef} />
-        {width > 0 &&
-          rows.map((row, ri) => {
-            const hasCursor = activeIndex >= 0 && row.measures.includes(cursor.measureIndex);
-            return (
-              <ScoreRow
-                key={ri}
-                root={scrollRef}
-                forceRender={hasCursor}
-                firstMeasure={row.measures[0]}
-                lastMeasure={row.measures[row.measures.length - 1]}
-                scale={scale}
-                height={(COLUMN_TOP_PAD + tracks.length * TRACK_HEIGHT) * scale}
-                labels={tracks.map((t) => t.name)}
-                activeIndex={activeIndex}
+        <div className="flex" style={{ minHeight: height }}>
+          <div className="sticky left-0 z-20 shrink-0 bg-[#FAF9F6]" style={{ width: LABEL_GUTTER * scale }}>
+            {tracks.map((t, i) => (
+              <div
+                key={t.id}
+                className={`flex items-center justify-end pr-3 text-right text-xs font-medium ${
+                  i === activeIndex ? 'text-blue-600' : 'text-slate-600'
+                }`}
+                style={{
+                  position: 'relative',
+                  top: COLUMN_TOP_PAD * scale,
+                  height: TRACK_HEIGHT * scale,
+                  lineHeight: 1.1,
+                  alignItems: 'flex-start',
+                  paddingTop: (STAVE_OFFSET + 13) * scale,
+                }}
               >
-                {(visible) =>
-                  visible &&
-                  row.measures.map((mi, ci) => {
+                {t.name}
+              </div>
+            ))}
+          </div>
+          <div className="flex">
+            {line.measures.map((mi, ci) => {
+              const hasCursor = activeIndex >= 0 && cursor.measureIndex === mi;
+              return (
+                <ColumnSlot
+                  key={mi}
+                  root={scrollRef}
+                  measureIndex={mi}
+                  width={line.widths[ci] * scale}
+                  height={height}
+                  forceRender={hasCursor}
+                >
+                  {() => {
                     const inputs: TrackRenderInput[] = tracks.map((t) => ({
                       trackId: t.id,
                       clef: t.clef,
@@ -122,87 +144,62 @@ export function ScoreView({ onlyTrackId, scale }: Props) {
                       tieOut: tieOutFor(t, mi),
                       selected: selectedIn(t, mi, selection),
                       slurs: slurPiecesFor(t, mi),
+                      hairpin: hairpinPieceFor(t, mi),
+                      dynShift: dynamicsShiftFor(t, mi, project.mode === 'orchestra'),
+                      aboveShift: dynamicsShiftFor(t, mi, false),
                     }));
-                    const colCursor: ColumnCursor | null =
-                      activeIndex >= 0 && cursor.measureIndex === mi
-                        ? { trackIndex: activeIndex, index: cursor.index, pitch: restMode ? null : cursorPitch }
-                        : null;
+                    const colCursor: ColumnCursor | null = hasCursor
+                      ? { trackIndex: activeIndex, index: cursor.index, pitch: restMode ? null : cursorPitch }
+                      : null;
                     const lyricEventId =
                       lyricEdit && lyricEdit.measureIndex === mi && tracks.some((t) => t.id === lyricEdit.trackId)
                         ? lyricEdit.eventId
                         : null;
                     return (
                       <MeasureColumn
-                        key={mi}
                         tracks={inputs}
                         measureIndex={mi}
-                        width={row.widths[ci]}
+                        width={line.widths[ci]}
                         isRowStart={ci === 0}
-                        isRowEnd={ci === row.measures.length - 1}
+                        isRowEnd={ci === last}
                         showTimeSig={mi === 0}
                         keySignature={project.keySignature}
                         timeSignature={project.timeSignature}
                         scale={scale}
                         cursor={colCursor}
                         lyricEventId={lyricEventId}
+                        dynamicsBelow={project.mode === 'orchestra'}
+                        repeat={repeatViews[mi]}
                       />
                     );
-                  })
-                }
-              </ScoreRow>
-            );
-          })}
+                  }}
+                </ColumnSlot>
+              );
+            })}
+          </div>
+        </div>
         <div className="h-24" />
       </div>
     </div>
   );
 }
 
-interface RowProps {
+interface SlotProps {
   root: React.RefObject<HTMLDivElement | null>;
-  forceRender: boolean;
-  firstMeasure: number;
-  lastMeasure: number;
-  scale: number;
+  measureIndex: number;
+  width: number;
   height: number;
-  labels: string[];
-  activeIndex: number;
-  children: (visible: boolean) => React.ReactNode;
+  forceRender: boolean;
+  children: () => React.ReactNode;
 }
 
-function ScoreRow({ root, forceRender, firstMeasure, lastMeasure, scale, height, labels, activeIndex, children }: RowProps) {
+/** Fixed-size place of one bar; the bar is drawn only while near the visible area. */
+function ColumnSlot({ root, measureIndex, width, height, forceRender, children }: SlotProps) {
   const ref = useRef<HTMLDivElement>(null);
   const near = useNearViewport(ref, root);
-  const visible = near || forceRender;
   return (
-    <div
-      ref={ref}
-      className="mb-6 flex"
-      style={{ minHeight: height }}
-      data-first-measure={firstMeasure}
-      data-last-measure={lastMeasure}
-    >
-      <div className="shrink-0" style={{ width: LABEL_GUTTER * scale }}>
-        {labels.map((name, i) => (
-          <div
-            key={i}
-            className={`flex items-center justify-end pr-3 text-right text-xs font-medium ${
-              i === activeIndex ? 'text-blue-600' : 'text-slate-600'
-            }`}
-            style={{
-              position: 'relative',
-              top: COLUMN_TOP_PAD * scale,
-              height: TRACK_HEIGHT * scale,
-              lineHeight: 1.1,
-              alignItems: 'flex-start',
-              paddingTop: (STAVE_OFFSET + 13) * scale,
-            }}
-          >
-            {name}
-          </div>
-        ))}
-      </div>
-      <div className="flex">{children(visible)}</div>
+    <div ref={ref} data-measure={measureIndex} className="shrink-0" style={{ width, minHeight: height }}>
+      {(near || forceRender) && children()}
     </div>
   );
 }

@@ -12,6 +12,10 @@ import {
   VF_CLEF,
 } from '../components/score/renderColumn';
 import { slurPiecesFor, staffSteps, tieInFor, tieOutFor } from '../components/score/scoreGeometry';
+import { drawDynamics } from '../components/score/drawDynamics';
+import { drawCaesuras, drawCue } from '../components/score/drawDirections';
+import { barRepeatView, drawRepeatMarks, hasBandMarks, repeatExtraWidth, setRepeatBarlines } from '../components/score/drawRepeats';
+import { hairpinPieceFor } from '../lib/dynamics';
 
 /**
  * Printed score layout: A4 pages with 15 mm margins, systems of every part
@@ -201,7 +205,8 @@ function barNeed(project: ScoreProject, mi: number): number {
     fw *= Math.min(1.8, Math.max(1.04, worst * 1.02));
   }
   // Format width + the stave's own padding (see drawSystem), with a floor for empty bars.
-  return Math.max(70, fw + 34);
+  const body = Math.max(70, fw + 34);
+  return body + repeatExtraWidth(barRepeatView(project, mi), body, REP_SIZE);
 }
 
 function planSystems(project: ScoreProject, lineW: number, names: { full: number; short: number }): SystemPlan[] {
@@ -243,15 +248,26 @@ interface StaffExtent {
   above: number; // units above the top line
   below: number; // units below the bottom line (notes, stems, slurs)
   lyrics: boolean;
+  /** The staff has dynamics marks in these bars. */
+  dyn: boolean;
+  /** The staff has Solo / Tutti in these bars. */
+  cue: boolean;
 }
 
 function staffExtent(track: VoiceTrack, from: number, to: number): StaffExtent {
   let top = 8;
   let bottom = 0;
   let lyrics = false;
+  let dyn = false;
+  let cue = false;
   for (let mi = from; mi < to; mi++) {
+    if (track.measures[mi]?.dyn) dyn = true;
+    if (track.measures[mi]?.cue) cue = true;
     for (const e of track.measures[mi]?.events ?? []) {
       if (e.lyric) lyrics = true;
+      if (e.stress) dyn = true;
+      // Fermata: about two spaces above the staff or the note.
+      if (e.fermata) top = Math.max(top, (e.kind === 'note' && e.pitch ? Math.max(9, staffSteps(e.pitch, track.clef) + 1) : 9) + 4);
       if (e.kind !== 'note' || !e.pitch) continue;
       const st = staffSteps(e.pitch, track.clef);
       const up = st < 4;
@@ -263,7 +279,7 @@ function staffExtent(track: VoiceTrack, from: number, to: number): StaffExtent {
       else bottom = Math.min(bottom, sp.apex - 1);
     }
   }
-  return { above: (top - 8) * 5, below: -bottom * 5, lyrics };
+  return { above: (top - 8) * 5, below: -bottom * 5, lyrics, dyn, cue };
 }
 
 const LYRIC_GAP = 17; // lowest notation to lyric baseline
@@ -274,18 +290,52 @@ interface SystemVertical {
   /** Room kept above the first staff (clef tops, high notes). */
   firstAbove: number;
   lyricY: (number | null)[];
+  /** Dynamics baseline per staff, relative to system top (null: none). Choirs write Solo / Tutti in it too. */
+  dynY: (number | null)[];
+  /** Ensemble parts: Solo / Tutti baseline above the staff (null: none). */
+  cueY: (number | null)[];
+  /** Baseline of the repeat marks band above the first staff (null: no marks). */
+  repY: number | null;
+  /** Units the tempo mark (first system) moves up to clear the first staff's band above. */
+  tempoLift: number;
   height: number;
 }
 
+const DYN_ROOM = 17;
+const REP_ROOM = 22;
+const REP_SIZE = 12;
+
 function systemVertical(project: ScoreProject, from: number, to: number): SystemVertical {
-  const ext = project.tracks.map((t) => staffExtent(t, from, to));
+  // Ensemble parts write dynamics under the staff, choirs above it (lyrics are below).
+  const below = project.mode === 'orchestra';
+  // Choirs write Solo / Tutti in the dynamics band above the staff.
+  const raw = project.tracks
+    .map((t) => staffExtent(t, from, to))
+    .map((e) => (below ? e : { ...e, dyn: e.dyn || e.cue }));
+  const ext = raw.map((e) => {
+    let out = !e.dyn ? e : below ? { ...e, below: Math.max(e.below, 4) + DYN_ROOM } : { ...e, above: Math.max(e.above, 0) + DYN_ROOM };
+    if (below && e.cue) out = { ...out, above: Math.max(out.above, 0) + DYN_ROOM };
+    return out;
+  });
+  const cueY: (number | null)[] = [];
   const staffTop: number[] = [];
   const lyricY: (number | null)[] = [];
-  const firstAbove = Math.max(18, ext[0]?.above ?? 0);
+  const dynY: (number | null)[] = [];
+  let marks = false;
+  for (let mi = from; mi < to && !marks; mi++) marks = hasBandMarks(barRepeatView(project, mi));
+  // The tempo mark sits over the first staff of the score: lift it over that staff's band.
+  const r0 = raw[0];
+  const tempoLift = from === 0 && r0 && ((!below && r0.dyn) || (below && r0.cue)) ? Math.max(r0.above, 0) + DYN_ROOM : 0;
+  const baseAbove = Math.max(18, ext[0]?.above ?? 0) + tempoLift;
+  const firstAbove = baseAbove + (marks ? REP_ROOM : 0);
   let y = TOP_PAD + firstAbove;
+  const repY = marks ? y - baseAbove - 3 : null;
   ext.forEach((e, i) => {
     staffTop.push(y);
     const bottom = y + STAFF_H;
+    const r = raw[i];
+    dynY.push(!r.dyn ? null : below ? bottom + Math.max(r.below, 4) + 13 : y - Math.max(r.above, 0) - 5);
+    cueY.push(below && r.cue ? y - Math.max(r.above, 0) - 5 : null);
     const ly = e.lyrics ? bottom + Math.max(e.below, 10) + LYRIC_GAP : null;
     lyricY.push(ly);
     const used = ly !== null ? ly + LYRIC_DESCENT - bottom : e.below;
@@ -293,7 +343,7 @@ function systemVertical(project: ScoreProject, from: number, to: number): System
     if (next) y = bottom + Math.max(MIN_GAP, used + next.above + 12);
     else y = bottom + used;
   });
-  return { staffTop, firstAbove, lyricY, height: y };
+  return { staffTop, firstAbove, lyricY, dynY, cueY, repY, tempoLift, height: y };
 }
 
 /* ------------------------------------------------------------------ */
@@ -432,9 +482,13 @@ function drawSystem(ctx: RenderContext, project: ScoreProject, layout: PrintLayo
       if (rowStart) addStartModifiers(s, t.clef, project, isFirstSystem);
       else s.setBegBarType(Barline.type.NONE);
       if (mi === lastBar) s.setEndBarType(Barline.type.END);
-      if (rowStart && ti === 0 && firstOfScore) s.setTempo({ duration: 'q', bpm: project.tempo }, -6);
+      if (rowStart && ti === 0 && firstOfScore) s.setTempo({ duration: 'q', bpm: project.tempo }, -6 - vertical.tempoLift);
       return s;
     });
+    const rep = barRepeatView(project, mi);
+    setRepeatBarlines(staves, rep, bi === plan.widths.length - 1, mi === lastBar);
+    if (rep?.r?.end && mi === lastBar) staves.forEach((s) => s.setEndBarType(Barline.type.REPEAT_END));
+    if (rep?.r?.start && staves.length > 1) Stave.formatBegModifiers(staves);
     const noteStart = Math.max(...staves.map((s) => s.getNoteStartX()));
     staves.forEach((s) => s.setNoteStartX(noteStart));
     staves.forEach((s) => s.setContext(ctx).draw());
@@ -444,6 +498,7 @@ function drawSystem(ctx: RenderContext, project: ScoreProject, layout: PrintLayo
     if (orchestra) {
       for (const [a, b] of groups) {
         if (a === b) continue;
+        if (rep?.nextStart && !rep.r?.end && bi < plan.widths.length - 1) continue;
         new StaveConnector(staves[a], staves[b]).setType(mi === lastBar ? 'boldDoubleRight' : 'singleRight').setContext(ctx).draw();
       }
     }
@@ -481,6 +536,20 @@ function drawSystem(ctx: RenderContext, project: ScoreProject, layout: PrintLayo
       allNotes[ti].push(p.notes);
       allStaves[ti].push(staves[ti]);
     });
+    if (rep && vertical.repY !== null) {
+      const first = per[0]?.notes[0];
+      drawRepeatMarks(ctx, {
+        y: top + vertical.repY,
+        barLeft: rowStart ? noteStart - 6 : staves[0].getX(),
+        barRight: staves[0].getX() + staves[0].getWidth(),
+        // The tempo mark sits over the first bar of the score: signs go after it.
+        startX: Math.max(first ? first.getAbsoluteX() : noteStart + 4, rowStart && firstOfScore ? noteStart + 82 : 0),
+        view: rep,
+        size: REP_SIZE,
+        color: INK,
+      });
+      ctx.setFillStyle(INK);
+    }
     x += w;
   });
 
@@ -554,6 +623,31 @@ function drawSystem(ctx: RenderContext, project: ScoreProject, layout: PrintLayo
       const stave = allStaves[ti][bi];
       const leftEdge = bi === 0 ? stave.getNoteStartX() - 6 : stave.getX();
       slurPiecesFor(t, mi).forEach((sp) => drawSlurPiece(ctx, stave, notes, sp, leftEdge));
+      drawCaesuras(ctx, events, notes, stave.getX() + stave.getWidth(), top + vertical.staffTop[ti], INK);
+      const cy = vertical.cueY[ti];
+      const cue = t.measures[mi]?.cue;
+      if (cy !== null && cue) {
+        drawCue(ctx, cue, (notes.length ? notes[0].getAbsoluteX() + 4 : stave.getNoteStartX() + 4) - 6, top + cy, 12.5, INK);
+      }
+      const dy = vertical.dynY[ti];
+      if (dy !== null) {
+        drawDynamics(ctx, {
+          y: top + dy,
+          left: notes.length ? notes[0].getAbsoluteX() + 4 : stave.getNoteStartX() + 4,
+          right: stave.getX() + stave.getWidth(),
+          barLeft: leftEdge,
+          dyn: t.measures[mi]?.dyn,
+          hairpin: hairpinPieceFor(t, mi),
+          notes: events.map((e, ei) => ({
+            x: (notes[ei].getNoteHeadBeginX() + notes[ei].getNoteHeadEndX()) / 2,
+            stress: e.kind === 'note' ? e.stress : undefined,
+          })),
+          size: 12.5,
+          color: INK,
+          cue: cy === null ? cue : undefined,
+        });
+        ctx.setFillStyle(INK);
+      }
     });
 
     const ly = vertical.lyricY[ti];

@@ -23,3 +23,62 @@ body {
   display: block;
   overflow: visible;
 }
+
+/* Header rows (data-rows set by useBalancedRows in HeaderBar.tsx).
+   1 = one row; a = A | B C; b = A B | C; 3 = one group per row; m = measuring natural widths. */
+.hdr-group {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: inherit;
+  row-gap: inherit;
+  min-width: 0;
+}
+.hdr-break {
+  display: none;
+  flex-basis: 100%;
+  height: 0;
+}
+.hdr:not([data-rows]) .hdr-last,
+.hdr[data-rows='1'] .hdr-last {
+  flex-grow: 1;
+}
+.hdr:not([data-rows]) .hdr-lang,
+.hdr[data-rows='1'] .hdr-lang {
+  margin-left: auto;
+}
+.hdr[data-rows='a'] .hdr-break-1,
+.hdr[data-rows='b'] .hdr-break-2,
+.hdr[data-rows='3'] .hdr-break {
+  display: block;
+}
+.hdr[data-rows='a'] .hdr-sep-1,
+.hdr[data-rows='b'] .hdr-sep-2,
+.hdr[data-rows='3'] .hdr-sep {
+  display: none;
+}
+/* Multi-row: every group stretches across its row and spreads its controls evenly. */
+.hdr:is([data-rows='a'], [data-rows='b'], [data-rows='3']) .hdr-group {
+  flex: 1 1 auto;
+  justify-content: space-between;
+}
+.hdr:is([data-rows='a'], [data-rows='b'], [data-rows='3']) .hdr-fill {
+  flex: 1 1 auto;
+  justify-content: space-between;
+}
+/* The song title soaks up the spare width of its row, so the file buttons stay together. */
+.hdr:is([data-rows='a'], [data-rows='b'], [data-rows='3']) .hdr-title {
+  flex: 1 1 9rem;
+}
+/* Phone width: the file buttons get a row of their own, so spread them too. */
+.hdr[data-rows='3'] .hdr-files {
+  flex: 1 1 100%;
+  justify-content: space-between;
+}
+.hdr[data-rows='m'] .hdr-group {
+  width: max-content;
+}
+.hdr[data-rows='m'] .hdr-sep {
+  display: none;
+}

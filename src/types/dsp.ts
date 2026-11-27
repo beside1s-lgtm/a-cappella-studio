@@ -88,7 +88,16 @@ export interface MelodyExtractOptions {
   gridTicks: number;
   minMidi: number;
   maxMidi: number;
+  /**
+   * 'lead' (default) follows the predominant line with smooth steps. 'bass'
+   * leans on the fundamental (so a voice or instrument an octave up does not
+   * pull the line) and allows octave leaps, as bass lines have.
+   */
+  profile?: 'lead' | 'bass';
 }
+
+/** Where in a stereo mix to listen before pitch tracking. */
+export type StereoPan = 'centre' | 'left' | 'right';
 
 /** A note on the tick grid; tick 0 is the first downbeat the extractor chose. */
 export interface GridNote {

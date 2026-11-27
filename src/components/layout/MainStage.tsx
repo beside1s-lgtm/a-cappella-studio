@@ -6,6 +6,7 @@ import { PartFocusView } from '../stage/PartFocusView';
 import { ChoirGridView } from '../stage/ChoirGridView';
 import { ToolsPanel } from '../tools/ToolsPanel';
 import { SlidersIcon } from '../icons';
+import { SamulScoreView } from '../samulnori/SamulScoreView';
 
 const TABS: { id: StageView; label: string }[] = [
   { id: 'editor', label: 'Score Editor' },
@@ -15,6 +16,8 @@ const TABS: { id: StageView; label: string }[] = [
 
 export const MainStage = memo(function MainStage() {
   const view = useEditor((s) => s.view);
+  // Samulnori has its own grid score only; part focus, choir grid and arrange tools are for staff notation.
+  const samul = useEditor((s) => s.project.mode === 'samulnori');
   const setView = useEditor.getState().setView;
   const t = useT();
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -25,16 +28,16 @@ export const MainStage = memo(function MainStage() {
     <div className="flex min-w-0 flex-1">
     <main className="flex min-w-0 flex-1 flex-col bg-[#0F172A]">
       <div className="flex h-10 shrink-0 items-end gap-1 border-b border-slate-800 px-3" role="tablist">
-        {TABS.map((tab) => (
+        {(samul ? TABS.slice(0, 1) : TABS).map((tab) => (
           <button
             key={tab.id}
             type="button"
             role="tab"
-            aria-selected={view === tab.id}
+            aria-selected={view === tab.id || samul}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => setView(tab.id)}
             className={`h-8 shrink-0 whitespace-nowrap rounded-t-md px-4 text-sm transition-colors ${
-              view === tab.id
+              view === tab.id || samul
                 ? 'bg-[#FAF9F6] font-semibold text-slate-900'
                 : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
             }`}
@@ -42,7 +45,7 @@ export const MainStage = memo(function MainStage() {
             {t(tab.label)}
           </button>
         ))}
-        <button
+        {!samul && <button
           type="button"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
@@ -57,15 +60,21 @@ export const MainStage = memo(function MainStage() {
         >
           <SlidersIcon size={13} />
           {t('Arrange tools')}
-        </button>
+        </button>}
       </div>
       <div className="min-h-0 flex-1">
-        {view === 'editor' && <ScoreView scale={0.9} />}
-        {view === 'part' && <PartFocusView />}
-        {view === 'grid' && <ChoirGridView />}
+        {samul ? (
+          <SamulScoreView />
+        ) : (
+          <>
+            {view === 'editor' && <ScoreView scale={0.9} />}
+            {view === 'part' && <PartFocusView />}
+            {view === 'grid' && <ChoirGridView />}
+          </>
+        )}
       </div>
     </main>
-    {toolsMounted && (
+    {toolsMounted && !samul && (
       <div className={toolsOpen ? 'flex' : 'hidden'}>
         <ToolsPanel onClose={() => setToolsOpen(false)} />
       </div>

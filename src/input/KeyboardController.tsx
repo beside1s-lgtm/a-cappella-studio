@@ -3,6 +3,7 @@ import { useEditor } from '../store/projectStore';
 import { DURATION_KEYS } from '../lib/music';
 import { openProjectFile, saveProjectFile } from '../store/fileActions';
 import { restartPlayback, togglePause } from '../components/layout/TransportControls';
+import { handleSamulKey } from '../samulnori/keys';
 
 /**
  * Global NWC-style keyboard input. It never subscribes to the store, so key
@@ -67,6 +68,11 @@ export function KeyboardController() {
       }
       if (s.lyricEdit || s.view === 'grid') return;
       if (e.metaKey) return;
+
+      if (s.project.mode === 'samulnori') {
+        if (handleSamulKey(e)) e.preventDefault();
+        return;
+      }
 
       const ctrl = e.ctrlKey;
       let handled = true;

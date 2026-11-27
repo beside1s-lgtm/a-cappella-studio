@@ -32,6 +32,11 @@ export const AUTO_INSTRUMENT: Record<VoicePreset, number> = {
   viola: 41,
   cello: 42,
   contrabass: 43,
+  // Samulnori parts play built-in percussion sounds (audio/samulVoice.ts); unused.
+  kkwaenggwari: 113,
+  jing: 113,
+  janggu: 116,
+  buk: 116,
 };
 
 /** The sound a voice plays: its own choice, or the automatic one for its preset. */

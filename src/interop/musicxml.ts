@@ -48,7 +48,7 @@ export function exportMusicXml(project: ScoreProject): string {
   lines.push(`  <work><work-title>${esc(project.title)}</work-title></work>`);
   lines.push('  <identification>');
   if (project.composer) lines.push(`    <creator type="composer">${esc(project.composer)}</creator>`);
-  lines.push('    <encoding><software>A Cappella Studio</software></encoding>');
+  lines.push('    <encoding><software>School Score Studio</software></encoding>');
   lines.push('  </identification>');
   lines.push('  <part-list>');
   // Guide instrument as midi-program (1-based in MusicXML); percussion parts go to channel 10.

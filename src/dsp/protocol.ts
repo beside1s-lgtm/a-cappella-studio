@@ -4,6 +4,7 @@ import type {
   HarmonyResult,
   MelodyExtractOptions,
   MelodyExtractResult,
+  StereoPan,
 } from '../types/dsp';
 import type { CorrectNote } from './correct';
 
@@ -13,8 +14,9 @@ export type WorkerJob =
       kind: 'melody';
       /** Mono mix; or the left channel when `right` is given. */
       pcm: Float32Array;
-      /** Right channel: when present, the centre of the stereo mix is isolated first (vocal emphasis). */
+      /** Right channel: when present, the stereo position `pan` is isolated first. */
       right?: Float32Array;
+      pan?: StereoPan;
       sampleRate: number;
       options: MelodyExtractOptions;
     }

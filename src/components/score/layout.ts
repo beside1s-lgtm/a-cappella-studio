@@ -4,7 +4,7 @@ import { KEY_FIFTHS } from '../../lib/music';
 /** Unscaled layout metrics (px). Multiply by view scale for screen size. */
 export const TRACK_HEIGHT = 124;
 export const STAVE_OFFSET = 30; // top of stave lines relative to track top
-export const COLUMN_TOP_PAD = 16; // room for measure numbers
+export const COLUMN_TOP_PAD = 30; // room for measure numbers and repeat marks (ending brackets, segno, D.C.)
 export const LYRIC_OFFSET = 98; // lyric baseline relative to track top
 export const ROW_START_PAD = 16; // room for bracket at the start of a row
 export const LABEL_GUTTER = 96;
@@ -33,6 +33,17 @@ export function rowHeaderWidth(key: KeySignature, showTime: boolean): number {
 export interface RowLayout {
   measures: number[];
   widths: number[]; // unscaled
+}
+
+/**
+ * The editor's single line: every bar at its natural width (no squeezing to
+ * the window); the view scrolls sideways. Printing has its own A4 layout.
+ */
+export function layoutLine(bodyWidths: number[], key: KeySignature): RowLayout {
+  return {
+    measures: bodyWidths.map((_, i) => i),
+    widths: bodyWidths.map((w, i) => (i === 0 ? w + rowHeaderWidth(key, true) : w)),
+  };
 }
 
 /** Greedy line breaking of measure columns into rows. */

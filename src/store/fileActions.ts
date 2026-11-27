@@ -30,7 +30,11 @@ function pickAnyFile(): Promise<File | null> {
  */
 export async function openProjectFile(): Promise<void> {
   const file = await pickAnyFile();
-  if (!file) return;
+  if (file) await openFile(file);
+}
+
+/** Opens one file: a project (.acs.json) or a score to import (MIDI / MusicXML). */
+export async function openFile(file: File): Promise<void> {
   const s = useEditor.getState();
   const name = file.name.toLowerCase();
   const isJson = name.endsWith('.json');

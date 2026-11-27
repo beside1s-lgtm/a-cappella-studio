@@ -11,6 +11,9 @@ import {
 } from './scoreBuild';
 import { t as tr } from '../i18n';
 import { instrumentOf } from '../lib/instruments';
+import { isSamulPreset, strokeByCode } from '../samulnori/strokes';
+import { hasDynamics, trackDynamics, velocityAt } from '../lib/dynamics';
+import { isLinearOrder, playOrder } from '../lib/repeats';
 
 /**
  * Standard MIDI File (SMF) export and import.
@@ -18,6 +21,8 @@ import { instrumentOf } from '../lib/instruments';
  * conductor track (tempo, time and key signature) and one track per voice
  * with its name, lyrics as lyric meta events and its guide instrument as a
  * General MIDI program change (percussion voices on channel 10).
+ * Repeats and jumps are written out in playing order (lib/repeats.ts), so the
+ * file sounds like the app's playback; dynamics move with their bars.
  * Import reads the first program change of each channel as the voice's instrument.
  */
 
@@ -46,8 +51,39 @@ function meta(type: number, data: number[]): number[] {
   return [0xff, type, ...vlq(data.length), ...data];
 }
 
+/**
+ * Played copies of the score, one per bar in playing order: notes starting in
+ * `measure` move by `shift` ticks. A note held across a bar line is cut at
+ * `runEnd` (written ticks), the end of the run of bars that follow each other
+ * in play as written.
+ */
+interface PlaySlot {
+  from: number;
+  to: number;
+  shift: number;
+  runEnd: number;
+}
+
+export function playSlots(project: ScoreProject, measureStarts: number[]): PlaySlot[] {
+  const n = measureStarts.length - 1;
+  const order = playOrder(project);
+  if (isLinearOrder(order, n)) return [{ from: 0, to: measureStarts[n], shift: 0, runEnd: Infinity }];
+  const slots: PlaySlot[] = [];
+  let at = 0;
+  for (const m of order) {
+    slots.push({ from: measureStarts[m], to: measureStarts[m + 1], shift: at - measureStarts[m], runEnd: 0 });
+    at += measureStarts[m + 1] - measureStarts[m];
+  }
+  for (let k = slots.length - 1; k >= 0; k--) {
+    const next = slots[k + 1];
+    slots[k].runEnd = next && order[k + 1] === order[k] + 1 ? next.runEnd : slots[k].to;
+  }
+  return slots;
+}
+
 export function exportMidi(project: ScoreProject): Uint8Array {
-  const { tracks } = projectNotes(project);
+  const { tracks, measureStarts } = projectNotes(project);
+  const slots = playSlots(project, measureStarts);
   const out: number[] = [];
   const nTracks = tracks.length + 1;
   out.push(...chunk('MThd', [0, 1, (nTracks >> 8) & 255, nTracks & 255, 0, PPQ]));
@@ -66,16 +102,34 @@ export function exportMidi(project: ScoreProject): Uint8Array {
   const MELODIC_CHANNELS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15];
   let melodic = 0;
   for (const { track, notes } of tracks) {
-    const perc = track.clef === 'percussion';
+    const samul = isSamulPreset(track.preset);
+    const perc = track.clef === 'percussion' || samul;
     const ch = perc ? 9 : MELODIC_CHANNELS[melodic++ % MELODIC_CHANNELS.length];
     type Ev = { tick: number; order: number; bytes: number[] };
     const evs: Ev[] = [{ tick: 0, order: 0, bytes: meta(0x03, textBytes(track.name)) }];
     if (!perc) evs.push({ tick: 0, order: 1, bytes: [0xc0 | ch, instrumentOf(track) & 127] });
-    for (const n of notes) {
+    // Score dynamics become note velocities (mf = 80, the old fixed value).
+    const dyn = !samul && hasDynamics(track) ? trackDynamics(track, measureStarts) : null;
+    for (const slot of slots)
+    for (const written of notes) {
+      if (written.startTick < slot.from || written.startTick >= slot.to) continue;
+      // Velocity and lyric come from the written place; time from the played one.
+      const vel0 = samul ? 0 : velocityAt(dyn, written.startTick);
+      const n = { ...written, startTick: written.startTick + slot.shift, endTick: Math.min(written.endTick, slot.runEnd) + slot.shift };
+      if (samul) {
+        // Samulnori strokes become one or more General MIDI drum keys (none for a silent stop).
+        const stroke = strokeByCode(n.midi);
+        for (const key of stroke?.gm ?? []) {
+          const vel = Math.max(1, Math.round(stroke!.vel * 120));
+          evs.push({ tick: n.startTick, order: 3, bytes: [0x90 | ch, key, vel] });
+          evs.push({ tick: n.endTick, order: 1, bytes: [0x80 | ch, key, 0] });
+        }
+        continue;
+      }
       // Percussion staff positions become General MIDI drum keys.
       const key = perc ? staffToGmDrum(n.midi) : n.midi & 127;
       if (n.lyric) evs.push({ tick: n.startTick, order: 2, bytes: meta(0x05, textBytes(n.lyric)) });
-      evs.push({ tick: n.startTick, order: 3, bytes: [0x90 | ch, key, 80] });
+      evs.push({ tick: n.startTick, order: 3, bytes: [0x90 | ch, key, vel0] });
       evs.push({ tick: n.endTick, order: 1, bytes: [0x80 | ch, key, 0] });
     }
     evs.sort((a, b) => a.tick - b.tick || a.order - b.order);

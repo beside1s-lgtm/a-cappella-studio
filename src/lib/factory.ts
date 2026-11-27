@@ -53,6 +53,11 @@ export const VOICE_PRESETS: Record<Exclude<VoicePreset, 'custom'>, PresetDefinit
   cello: { preset: 'cello', name: 'Cello', clef: 'bass', range: { low: 36, high: 76 } },
   // Double bass sounds an octave below the written notes, as in any concert score.
   contrabass: { preset: 'contrabass', name: 'Contrabass', clef: 'bass_8vb', range: { low: 28, high: 67 } },
+  // Samulnori: grid notation, strokes stored as codes (samulnori/strokes.ts).
+  kkwaenggwari: { preset: 'kkwaenggwari', name: 'Kkwaenggwari', clef: 'percussion', range: null },
+  jing: { preset: 'jing', name: 'Jing', clef: 'percussion', range: null },
+  janggu: { preset: 'janggu', name: 'Janggu', clef: 'percussion', range: null },
+  buk: { preset: 'buk', name: 'Buk', clef: 'percussion', range: null },
 };
 
 type Preset = Exclude<VoicePreset, 'custom'>;
@@ -96,13 +101,15 @@ export const ENSEMBLE_TEMPLATES: { id: string; name: string; parts: Preset[] }[]
  * (after the last part of the same or an earlier instrument); voices go last.
  */
 export function insertIndexFor(tracks: VoiceTrack[], preset: VoicePreset): number {
-  const rank = ORCHESTRA_ORDER.indexOf(preset as Preset);
+  // Samulnori parts keep kkwaenggwari, jing, janggu, buk order; instruments keep score order.
+  const order = SAMUL_PARTS.includes(preset as Preset) ? SAMUL_PARTS : ORCHESTRA_ORDER;
+  const rank = order.indexOf(preset as Preset);
   if (rank < 0) return tracks.length;
   for (let i = tracks.length - 1; i >= 0; i--) {
-    const r = ORCHESTRA_ORDER.indexOf(tracks[i].preset as Preset);
+    const r = order.indexOf(tracks[i].preset as Preset);
     if (r >= 0 && r <= rank) return i + 1;
   }
-  const firstLater = tracks.findIndex((t) => ORCHESTRA_ORDER.indexOf(t.preset as Preset) > rank);
+  const firstLater = tracks.findIndex((t) => order.indexOf(t.preset as Preset) > rank);
   return firstLater >= 0 ? firstLater : tracks.length;
 }
 
@@ -225,6 +232,41 @@ export function createEnsembleProject(templateId: string, measureCount = 8): Sco
     keySignature: 'C',
     measureCount,
     tracks: tpl.parts.map((p, i) => createTrack(VOICE_PRESETS[p], measureCount, names[i])),
+  };
+}
+
+/**
+ * Samulnori row frames (jangdan length). A cell is an eighth note: three-cell
+ * beats use x/8, two-cell beats x/4. Names are i18n keys.
+ */
+export const SAMUL_FRAMES: { id: string; name: string; ts: { beats: number; beatValue: 4 | 8 } }[] = [
+  { id: '3x4', name: '3-cell beats x 4 (12 cells)', ts: { beats: 12, beatValue: 8 } },
+  { id: '3x2', name: '3-cell beats x 2 (6 cells)', ts: { beats: 6, beatValue: 8 } },
+  { id: '3x3', name: '3-cell beats x 3 (9 cells)', ts: { beats: 9, beatValue: 8 } },
+  { id: '3x6', name: '3-cell beats x 6 (18 cells)', ts: { beats: 18, beatValue: 8 } },
+  { id: '2x4', name: '2-cell beats x 4 (8 cells)', ts: { beats: 4, beatValue: 4 } },
+  { id: '2x6', name: '2-cell beats x 6 (12 cells)', ts: { beats: 6, beatValue: 4 } },
+  { id: '2x8', name: '2-cell beats x 8 (16 cells)', ts: { beats: 8, beatValue: 4 } },
+];
+
+export const SAMUL_PARTS: Preset[] = ['kkwaenggwari', 'jing', 'janggu', 'buk'];
+
+/** A new, empty samulnori project: four instruments, empty rows of the chosen frame. */
+export function createSamulProject(frameId: string, measureCount = 8): ScoreProject {
+  const frame = SAMUL_FRAMES.find((f) => f.id === frameId) ?? SAMUL_FRAMES[0];
+  // Tempo is stored in quarter notes; about 90 beats a minute for either beat size.
+  const tempo = frame.ts.beatValue === 8 ? 135 : 90;
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    id: uid('prj'),
+    mode: 'samulnori',
+    title: tr('Untitled Score'),
+    composer: '',
+    tempo,
+    timeSignature: { ...frame.ts },
+    keySignature: 'C',
+    measureCount,
+    tracks: SAMUL_PARTS.map((p) => createTrack(VOICE_PRESETS[p], measureCount, tr(VOICE_PRESETS[p].name))),
   };
 }
 

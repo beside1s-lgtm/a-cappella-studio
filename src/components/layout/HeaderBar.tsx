@@ -1,9 +1,11 @@
-import { lazy, memo, Suspense, useEffect, useState } from 'react';
+import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import { useShallow } from 'zustand/react/shallow';
 import { useEditor } from '../../store/projectStore';
 import { KEY_OPTIONS } from '../../lib/music';
 import type { KeySignature, ProjectMode, TimeSignature } from '../../types/score';
 import {
+  ChevronDownIcon,
   CloudIcon,
   DownloadIcon,
   FileIcon,
@@ -16,6 +18,8 @@ import {
 } from '../icons';
 import { openProjectFile, saveProjectFile } from '../../store/fileActions';
 import { NewProjectDialog } from './NewProjectDialog';
+import { SAMUL_FRAMES } from '../../lib/factory';
+import { defaultGroups } from '../../samulnori/grid';
 import { TransportControls } from './TransportControls';
 import { LANGUAGES, useLang, useT, type Lang } from '../../i18n';
 import { inviteFromLocation } from '../../storage/folderLink';
@@ -57,8 +61,46 @@ function TempoField({ value, onCommit }: { value: number; onCommit: (v: number) 
       onBlur={commit}
       onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()}
       aria-label={t('Tempo in BPM')}
-      className={`${fieldCls} w-16`}
+      maxLength={3}
+      className={`${fieldCls} w-11 px-1 text-center`}
     />
+  );
+}
+
+/**
+ * Samulnori header fields: tempo in beats a minute (a beat is a box of two or
+ * three cells; the project stores quarter notes) and the row frame.
+ */
+function SamulMeter({ tempo, timeSignature }: { tempo: number; timeSignature: TimeSignature }) {
+  const t = useT();
+  const a = useEditor.getState();
+  const per = defaultGroups(timeSignature)[0] ?? 2;
+  const frame = SAMUL_FRAMES.find((f) => f.ts.beats === timeSignature.beats && f.ts.beatValue === timeSignature.beatValue);
+  return (
+    <>
+      <label className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs text-slate-400" title={t('Beat tempo: beats a minute (one beat = one box)')}>
+        <span className="hidden 2xl:inline">{t('Beat tempo')}</span>
+        <TempoField value={Math.round(tempo / (per / 2))} onCommit={(v) => a.setTempo(Math.round(v * (per / 2)))} />
+      </label>
+      <label className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs text-slate-400" title={t('Row frame')}>
+        <span className="hidden 2xl:inline">{t('Row frame')}</span>
+        <select
+          value={frame?.id ?? ''}
+          onChange={(e) => {
+            const f = SAMUL_FRAMES.find((x) => x.id === e.target.value);
+            if (f) a.setTimeSignature({ ...f.ts });
+          }}
+          className={`${fieldCls} max-w-[11rem]`}
+        >
+          {!frame && <option value="">{`${timeSignature.beats}/${timeSignature.beatValue}`}</option>}
+          {SAMUL_FRAMES.map((f) => (
+            <option key={f.id} value={f.id}>
+              {t(f.name)}
+            </option>
+          ))}
+        </select>
+      </label>
+    </>
   );
 }
 
@@ -85,19 +127,18 @@ const FileControls = memo(function FileControls() {
     } else resumeTeamFolderIfLinked();
   }, []);
   return (
-    <div className="flex items-center gap-1">
+    <div className="hdr-files flex flex-wrap items-center gap-1">
       <button type="button" onMouseDown={keep} onClick={() => setNewOpen(true)} className={toolBtn} title={t('New project')}>
         <FileIcon size={14} />
-        <span className="hidden 2xl:inline">{t('New')}</span>
+        <span className="hidden xl:inline">New</span>
       </button>
       {newOpen && <NewProjectDialog onClose={() => setNewOpen(false)} />}
       <button type="button" onMouseDown={keep} onClick={openProjectFile} className={toolBtn} title={t('Open a project, MIDI or MusicXML file (Ctrl+O)')}>
         <FolderIcon size={14} />
         <span className="hidden 2xl:inline">{t('Open')}</span>
       </button>
-      <button type="button" onMouseDown={keep} onClick={saveProjectFile} className={toolBtn} title={t('Save project file (Ctrl+S)')}>
+      <button type="button" onMouseDown={keep} onClick={saveProjectFile} className={toolBtn} title={t('Save project file (Ctrl+S)')} aria-label={t('Save')}>
         <DownloadIcon size={14} />
-        <span className="hidden 2xl:inline">{t('Save')}</span>
       </button>
       <button
         type="button"
@@ -105,9 +146,9 @@ const FileControls = memo(function FileControls() {
         onClick={() => setExportOpen(true)}
         className={toolBtn}
         title={t('Export stems (WAV), MIDI or MusicXML, and share project bundles')}
+        aria-label={t('Export')}
       >
         <ShareIcon size={14} />
-        <span className="hidden xl:inline">{t('Export')}</span>
       </button>
       {exportOpen && (
         <Suspense fallback={null}>
@@ -122,7 +163,7 @@ const FileControls = memo(function FileControls() {
         title={t('Team folder: share recordings per voice through a Drive folder')}
       >
         <CloudIcon size={14} />
-        <span className="hidden xl:inline">{t('Team folder')}</span>
+        <span className="hidden 2xl:inline">{t('Team folder')}</span>
       </button>
       {team && (
         <Suspense fallback={null}>
@@ -152,15 +193,192 @@ const FileControls = memo(function FileControls() {
       >
         <RedoIcon size={14} />
       </button>
-      <span
-        className={`ml-1 hidden text-[11px] 2xl:inline ${autosaveOk ? 'text-slate-500' : 'text-red-300'}`}
-        title={autosaveOk ? t('Changes are saved in this browser automatically') : t('Browser storage unavailable; use Save')}
-      >
-        {autosaveOk ? t('Autosaved') : t('Autosave off')}
-      </span>
+      {/* Only a failure is worth header space; normal autosave stays silent. */}
+      {!autosaveOk && (
+        <span
+          className="ml-1 shrink-0 whitespace-nowrap text-[11px] text-red-300"
+          title={t('Browser storage unavailable; use Save')}
+        >
+          {t('Autosave off')}
+        </span>
+      )}
     </div>
   );
 });
+
+/** Small inline flags (emoji flags render as letters on Windows). */
+function FlagIcon({ lang }: { lang: Lang }) {
+  if (lang === 'ko') {
+    // Taegukgi, simplified: taegeuk plus solid trigram bars.
+    const bars = (x: number, y: number, rot: number) => (
+      <g transform={`translate(${x} ${y}) rotate(${rot})`} fill="#000">
+        <rect x={-2.5} y={-2.2} width={5} height={1} />
+        <rect x={-2.5} y={-0.5} width={5} height={1} />
+        <rect x={-2.5} y={1.2} width={5} height={1} />
+      </g>
+    );
+    return (
+      <svg width="21" height="14" viewBox="0 0 30 20" aria-hidden="true" className="rounded-[2px]">
+        <rect width="30" height="20" fill="#fff" />
+        <circle cx="15" cy="10" r="5" fill="#0047A0" />
+        <path d="M10 10 A5 5 0 0 1 20 10 A2.5 2.5 0 0 1 15 10 A2.5 2.5 0 0 0 10 10Z" fill="#CD2E3A" transform="rotate(33.7 15 10)" />
+        {bars(6, 4.5, -56.3)}
+        {bars(24, 15.5, -56.3)}
+        {bars(24, 4.5, 56.3)}
+        {bars(6, 15.5, 56.3)}
+      </svg>
+    );
+  }
+  // US flag, simplified: stripes plus a plain canton.
+  return (
+    <svg width="21" height="14" viewBox="0 0 30 20" aria-hidden="true" className="rounded-[2px]">
+      <rect width="30" height="20" fill="#B22234" />
+      {[1, 3, 5, 7, 9, 11].map((i) => (
+        <rect key={i} y={(i * 20) / 13} width="30" height={20 / 13} fill="#fff" />
+      ))}
+      <rect width="12" height={(7 * 20) / 13} fill="#3C3B6E" />
+    </svg>
+  );
+}
+
+/**
+ * Language dropdown: the button shows the current flag; the menu lists flag + name.
+ * The menu is portaled with fixed positioning because the header clips overflow.
+ */
+function LanguageMenu({ lang }: { lang: Lang }) {
+  const t = useT();
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
+  const close = () => setPos(null);
+  const toggle = () => {
+    if (pos) return close();
+    const r = btnRef.current!.getBoundingClientRect();
+    setPos({ top: r.bottom + 4, right: window.innerWidth - r.right });
+  };
+  useEffect(() => {
+    if (!pos) return;
+    const onDown = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (!menuRef.current?.contains(target) && !btnRef.current?.contains(target)) close();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        close();
+        btnRef.current?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('resize', close);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', close);
+    };
+  }, [pos]);
+  const current = LANGUAGES.find((l) => l.id === lang);
+  return (
+    <>
+      <button
+        ref={btnRef}
+        type="button"
+        onClick={toggle}
+        aria-haspopup="menu"
+        aria-expanded={!!pos}
+        aria-label={`${t('Language')}: ${current?.label ?? lang}`}
+        title={t('Language')}
+        className="hdr-lang flex h-8 shrink-0 items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+      >
+        <FlagIcon lang={lang} />
+        <ChevronDownIcon size={12} />
+      </button>
+      {pos &&
+        createPortal(
+          <div
+            ref={menuRef}
+            role="menu"
+            aria-label={t('Language')}
+            style={{ top: pos.top, right: pos.right }}
+            className="fixed z-50 min-w-[8rem] rounded-md border border-slate-700 bg-slate-900 p-1 shadow-lg"
+          >
+            {LANGUAGES.map((l) => (
+              <button
+                key={l.id}
+                type="button"
+                role="menuitemradio"
+                aria-checked={lang === l.id}
+                onClick={() => {
+                  useLang.getState().setLang(l.id);
+                  close();
+                  btnRef.current?.focus();
+                }}
+                className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm ${
+                  lang === l.id ? 'bg-slate-700 text-white' : 'text-slate-300 hover:bg-slate-800'
+                }`}
+              >
+                <FlagIcon lang={l.id} />
+                {l.label}
+              </button>
+            ))}
+          </div>,
+          document.body,
+        )}
+    </>
+  );
+}
+
+type HeaderRows = '1' | 'a' | 'b' | '3';
+
+/**
+ * Picks how the header's three groups (song + file, transport, song settings) break into rows:
+ * one row when everything fits, otherwise the two-row split whose longer row is shortest
+ * ('a' = A | B C, 'b' = A B | C), else three rows. Rows are then stretched edge to edge in CSS.
+ * Measures the groups at natural width ('m') and sets data-rows directly, so React never resets it.
+ */
+function useBalancedRows(ref: RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const layout = () => {
+      el.dataset.rows = 'm';
+      const groups = [...el.querySelectorAll<HTMLElement>(':scope > .hdr-group')];
+      if (groups.length !== 3) return void (el.dataset.rows = '1');
+      const [wa, wb, wc] = groups.map((g) => g.getBoundingClientRect().width);
+      const cs = getComputedStyle(el);
+      const gap = parseFloat(cs.columnGap) || 0;
+      const room = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) + 0.5;
+      const sep = 2 * gap + 1; // a divider and the extra gap it brings
+      let rows: HeaderRows;
+      if (wa + wb + wc + 2 * sep <= room) rows = '1';
+      else {
+        const a = Math.max(wa, wb + wc + sep);
+        const b = Math.max(wa + wb + sep, wc);
+        const fitA = a <= room;
+        const fitB = b <= room;
+        rows = fitA && fitB ? (a <= b ? 'a' : 'b') : fitA ? 'a' : fitB ? 'b' : '3';
+      }
+      el.dataset.rows = rows;
+    };
+    layout();
+    // A timer, not requestAnimationFrame: rAF never fires while the window is hidden.
+    let timer = 0;
+    const schedule = () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(layout, 0);
+    };
+    // Header size covers window/breakpoint changes; mutations cover text that changes widths (language, status).
+    const ro = new ResizeObserver(schedule);
+    ro.observe(el);
+    const mo = new MutationObserver(schedule);
+    mo.observe(el, { subtree: true, childList: true, characterData: true });
+    return () => {
+      clearTimeout(timer);
+      ro.disconnect();
+      mo.disconnect();
+    };
+  }, [ref]);
+}
 
 export const HeaderBar = memo(function HeaderBar() {
   const { title, mode, tempo, timeSignature, keySignature, measureCount } = useEditor(
@@ -176,44 +394,68 @@ export const HeaderBar = memo(function HeaderBar() {
   const a = useEditor.getState();
   const t = useT();
   const lang = useLang((s) => s.lang);
+  const [modeSwitch, setModeSwitch] = useState<ProjectMode | null>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  useBalancedRows(headerRef);
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-3 overflow-x-auto border-b border-slate-800 bg-[#0F172A] px-4">
-      <div className="flex items-center gap-2">
-        <div className="flex h-7 w-7 items-center justify-center rounded bg-blue-600 text-xs font-bold text-white">AC</div>
-        <span className="hidden text-sm font-semibold tracking-wide text-slate-200 2xl:inline">A Cappella Studio</span>
-      </div>
+    // Never scrolls: on narrow screens the three groups split into balanced rows (see useBalancedRows).
+    <header
+      ref={headerRef}
+      className="hdr flex min-h-14 shrink-0 flex-wrap items-center gap-x-1 gap-y-1.5 overflow-hidden whitespace-nowrap border-b border-slate-800 bg-[#0F172A] px-2 py-[11px] 2xl:gap-x-2 2xl:px-3"
+    >
+      <div className="hdr-group">
+      <img src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="SSS" title="School Score Studio" className="h-7 w-7 shrink-0 rounded-md" draggable={false} />
 
       <input
         value={title}
         onChange={(e) => a.setTitle(e.target.value)}
         aria-label={t('Song title')}
-        className={`${fieldCls} w-44 shrink-0 font-medium`}
+        title={title}
+        className={`${fieldCls} hdr-title w-36 min-w-[4rem] shrink font-medium`}
       />
       <select
         value={mode}
-        onChange={(e) => a.setMode(e.target.value as ProjectMode)}
+        onChange={(e) => {
+          const next = e.target.value as ProjectMode;
+          // Samulnori stores strokes, not pitches: switching to or from it goes through a new project.
+          if (next === 'samulnori' || mode === 'samulnori') setModeSwitch(next);
+          else a.setMode(next);
+        }}
         aria-label={t('Mode')}
-        title={t('Mode: a cappella choir or instrumental ensemble (part list, wording and printed score layout)')}
-        className={`${fieldCls} shrink-0`}
+        title={t('Mode: a cappella choir, instrumental ensemble or samulnori')}
+        className={`${fieldCls} w-24 shrink-0 truncate`}
       >
         <option value="acappella">{t('A cappella')}</option>
         <option value="orchestra">{t('Instrumental ensemble')}</option>
+        <option value="samulnori">{t('Samulnori')}</option>
       </select>
+      {modeSwitch && <NewProjectDialog initialMode={modeSwitch} fromModeSwitch onClose={() => setModeSwitch(null)} />}
 
       <FileControls />
+      </div>
 
-      <div className="h-6 w-px shrink-0 bg-slate-700" />
-      <TransportControls />
-      <div className="h-6 w-px shrink-0 bg-slate-700" />
+      <div className="hdr-break hdr-break-1" />
+      <div className="hdr-sep hdr-sep-1 h-6 w-px shrink-0 bg-slate-700" />
+      <div className="hdr-group">
+        <TransportControls />
+      </div>
+      <div className="hdr-break hdr-break-2" />
+      <div className="hdr-sep hdr-sep-2 h-6 w-px shrink-0 bg-slate-700" />
 
-      <label className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs text-slate-400">
-        {t('Tempo')}
+      <div className="hdr-group hdr-last">
+
+      {mode === 'samulnori' ? (
+        <SamulMeter tempo={tempo} timeSignature={timeSignature} />
+      ) : (
+        <>
+      <label className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs text-slate-400" title={t('Tempo')}>
+        <span className="hidden 2xl:inline">{t('Tempo')}</span>
         <TempoField value={tempo} onCommit={(v) => a.setTempo(v)} />
       </label>
 
-      <label className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs text-slate-400">
-        {t('Time')}
+      <label className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs text-slate-400" title={t('Time')}>
+        <span className="hidden 2xl:inline">{t('Time')}</span>
         <select
           value={`${timeSignature.beats}/${timeSignature.beatValue}`}
           onChange={(e) => {
@@ -230,8 +472,8 @@ export const HeaderBar = memo(function HeaderBar() {
         </select>
       </label>
 
-      <label className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs text-slate-400">
-        {t('Key')}
+      <label className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs text-slate-400" title={t('Key')}>
+        <span className="hidden 2xl:inline">{t('Key')}</span>
         <select
           value={keySignature}
           onChange={(e) => a.setKeySignature(e.target.value as KeySignature)}
@@ -244,41 +486,32 @@ export const HeaderBar = memo(function HeaderBar() {
           ))}
         </select>
       </label>
+        </>
+      )}
 
       <div className="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs text-slate-400">
-        <span className="mr-1">{t('Bars')}</span>
+        <span className="mr-1 hidden 2xl:inline">{t('Bars')}</span>
         <button
           type="button"
           onClick={() => a.removeLastMeasure()}
           aria-label={t('Remove last bar')}
-          className="flex h-8 w-7 items-center justify-center rounded-md border border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800"
+          className="flex h-8 w-6 items-center justify-center rounded-md border border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800"
         >
           <MinusIcon size={14} />
         </button>
-        <span className="w-8 text-center text-sm text-slate-100">{measureCount}</span>
+        <span className="w-7 text-center text-sm text-slate-100">{measureCount}</span>
         <button
           type="button"
           onClick={() => a.addMeasure()}
           aria-label={t('Add bar')}
-          className="flex h-8 w-7 items-center justify-center rounded-md border border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800"
+          className="flex h-8 w-6 items-center justify-center rounded-md border border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800"
         >
           <PlusIcon size={14} />
         </button>
       </div>
 
-      <select
-        value={lang}
-        onChange={(e) => useLang.getState().setLang(e.target.value as Lang)}
-        aria-label={t('Language')}
-        title={t('Language')}
-        className={`${fieldCls} ml-auto shrink-0`}
-      >
-        {LANGUAGES.map((l) => (
-          <option key={l.id} value={l.id}>
-            {l.label}
-          </option>
-        ))}
-      </select>
+      <LanguageMenu lang={lang} />
+      </div>
     </header>
   );
 });

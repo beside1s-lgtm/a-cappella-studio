@@ -6,6 +6,9 @@ import { DURATION_LABEL, DURATION_ORDER, eventTicks, pitchToName } from '../../l
 import type { Alter } from '../../types/score';
 import { KeyboardIcon, WarningIcon } from '../icons';
 import { useT } from '../../i18n';
+import { DynamicsMenu } from './DynamicsMenu';
+import { DirectionsMenu } from './DirectionsMenu';
+import { RepeatMenu } from './RepeatMenu';
 
 const btn =
   'flex h-8 min-w-8 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md border px-2 text-xs font-medium transition-colors';
@@ -57,7 +60,7 @@ export const InputToolbar = memo(function InputToolbar() {
       className={`${btn} ${st.currentAlter === alter && alter !== 0 ? on : off}`}
       title={`${t(label)} (${key})`}
     >
-      {t(label)}
+      {t(label)} <Kbd>{key.split(' ')[0]}</Kbd>
     </button>
   );
 
@@ -92,9 +95,9 @@ export const InputToolbar = memo(function InputToolbar() {
       </button>
 
       <div className="flex items-center gap-1" role="group" aria-label={t('Accidentals')}>
-        {acc(1, 'Sharp', '#')}
-        {acc(-1, 'Flat', 'b')}
-        {acc(0, 'Natural', 'n')}
+        {acc(1, 'Sharp', '+ / #')}
+        {acc(-1, 'Flat', '- / b')}
+        {acc(0, 'Natural', '= / n')}
       </div>
 
       <button
@@ -136,6 +139,10 @@ export const InputToolbar = memo(function InputToolbar() {
         {t('Lyric')} <Kbd>L</Kbd>
       </button>}
 
+      <DynamicsMenu />
+      <RepeatMenu />
+      <DirectionsMenu />
+
       <div className="ml-auto flex min-w-0 items-center gap-3 text-xs">
         <MixerMessage />
         {st.status && (
@@ -165,7 +172,7 @@ export const InputToolbar = memo(function InputToolbar() {
 });
 
 /** Audio / recording errors (permissions, unsupported formats, bad SoundFont). */
-function MixerMessage() {
+export function MixerMessage() {
   const message = useMixer((s) => s.message);
   const t = useT();
   if (!message) return null;

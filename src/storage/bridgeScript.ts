@@ -6,7 +6,7 @@
  * named in each request, only reads files inside that folder, and replaces a
  * voice's old files by moving them to the owner's trash (recoverable).
  */
-export const BRIDGE_SCRIPT = `// A Cappella Studio - team folder connection (version 1)
+export const BRIDGE_SCRIPT = `// School Score Studio - team folder connection (version 1)
 // Deploy > New deployment > Web app. Execute as: Me. Who has access: Anyone.
 // Optional: put a word in TEAM_KEY and give it to the team with the invite.
 var TEAM_KEY = '';

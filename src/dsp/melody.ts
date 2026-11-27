@@ -51,7 +51,17 @@ export function extractMelody(
 
   const nCand = (opts.maxMidi - opts.minMidi) * BINS_PER_SEMI + 1;
   const candHz = Array.from({ length: nCand }, (_, i) => midiToHz(opts.minMidi + i / BINS_PER_SEMI));
-  const hWeight = Array.from({ length: HARMONICS }, (_, h) => Math.pow(0.8, h));
+  const bass = opts.profile === 'bass';
+  // Bass: fewer, faster-falling harmonic weights, so a pitch an octave below a
+  // voice or keyboard note (which shares its even harmonics) does not outscore
+  // the real bass note, whose fundamental is strong.
+  const hWeight = bass
+    ? [1, 0.5, 0.35, 0.25, 0.18, 0.12]
+    : Array.from({ length: HARMONICS }, (_, h) => Math.pow(0.8, h));
+  const nHarm = hWeight.length;
+  /** Leaps (semitones) the path takes without an extra penalty. */
+  const freeLeap = bass ? 12 : 7;
+  const leapCost = bass ? 0.08 : 0.12;
 
   const energyDb = new Float32Array(nFrames);
   const flux = new Float32Array(nFrames);
@@ -86,7 +96,7 @@ export function extractMelody(
 
     for (let c = 0; c < nCand; c++) {
       let acc = 0;
-      for (let h = 0; h < HARMONICS; h++) {
+      for (let h = 0; h < nHarm; h++) {
         const bin = (candHz[c] * (h + 1)) / binHz;
         if (bin >= half - 1) break;
         // Magnitude read at the exact harmonic frequency (linear between bins of the
@@ -146,7 +156,7 @@ export function extractMelody(
           else if (p.midi === UNVOICED || s.midi === UNVOICED) t = 1.2;
           else {
             const jump = Math.abs(p.midi - s.midi);
-            t = 0.12 * jump + (jump > 7 ? 3 : 0);
+            t = leapCost * jump + (jump > freeLeap ? 3 : 0);
           }
           const c = p.cost + t;
           if (c < best) {

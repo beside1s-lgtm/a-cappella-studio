@@ -4,7 +4,10 @@ import { recordingAlignSec, type VoiceRecording } from '../types/playback';
 import type { VoiceTrack } from '../types/score';
 import { instrumentOf } from '../lib/instruments';
 import { getAudioContext, outputLatency, resumeAudio } from './context';
-import { buildTimeline, positionAt, type SongTimeline } from './timeline';
+import { buildTimeline, firstSlotStart, positionAt, type SongTimeline } from './timeline';
+import { unwarpSec, warpSec } from './holds';
+import { dbAt, dbToGain, fpSettleDb, stressPeakDb } from '../lib/dynamics';
+import { isSamulPreset } from '../samulnori/strokes';
 import { createGuideVoice, scheduleClick, type GuideVoice } from './guideInstruments';
 import { listPresets, parseSoundFont, pickDefaultPreset, presetForProgram, SoundFontPlayer } from './soundfont';
 import { OverdubRecorder } from './recorder';
@@ -20,9 +23,12 @@ import { t as tr } from '../i18n';
  * getPlayhead() inside requestAnimationFrame and through the mixer store.
  *
  * Graph per voice:
- *   guide voice -> midiIn --\
- *                            > out (volume x audible) -> bus -> master -> speakers
- *   take buffer -> recIn ---/        (recIn = source switch x auto-level gain)
+ *   guide voice -> dyn -> stress -> midiIn --\
+ *                                            > out (volume x audible) -> bus -> master -> speakers
+ *   take buffer -> recIn -------------------/   (recIn = source switch x auto-level gain)
+ *
+ * dyn = the part's dynamics curve (levels, hairpins), stress = accents / sf / fp
+ * of single notes; both are automated during playback and sit at 1 otherwise.
  *
  * master -> limiter (optional) -> speakers. Take buffers are the corrected
  * version from processedCache when one exists for that exact take.
@@ -34,6 +40,10 @@ const START_DELAY_SEC = 0.12;
 const MIN_TAKE_SEC = 0.3;
 
 interface Channel {
+  /** Score dynamics (levels and hairpins), automated during playback; 1 = mf. */
+  dyn: GainNode;
+  /** Emphasis of single notes (accent, sf, sfz, fp), on top of dyn. */
+  stress: GainNode;
   midiIn: GainNode;
   recIn: GainNode;
   out: GainNode;
@@ -183,7 +193,16 @@ class TransportEngine {
     const ctx = this.ensureGraph();
     let ch = this.channels.get(trackId);
     if (!ch) {
-      ch = { midiIn: ctx.createGain(), recIn: ctx.createGain(), out: ctx.createGain(), voice: null, voiceKey: '' };
+      ch = {
+        dyn: ctx.createGain(),
+        stress: ctx.createGain(),
+        midiIn: ctx.createGain(),
+        recIn: ctx.createGain(),
+        out: ctx.createGain(),
+        voice: null,
+        voiceKey: '',
+      };
+      ch.dyn.connect(ch.stress).connect(ch.midiIn);
       ch.midiIn.connect(ch.out);
       ch.recIn.connect(ch.out);
       ch.out.connect(this.bus);
@@ -192,15 +211,16 @@ class TransportEngine {
     const g = useMixer.getState().guide;
     const program = instrumentOf(track);
     const preset = this.presetFor(track);
-    const key = `${clef}|${g.kind === 'soundfont' ? `${g.name}:${preset}` : `synth:${program}`}`;
+    const key = `${clef}|${isSamulPreset(track.preset) ? track.preset : ''}|${g.kind === 'soundfont' ? `${g.name}:${preset}` : `synth:${program}`}`;
     if (ch.voiceKey !== key) {
       ch.voice?.dispose();
       ch.voice = createGuideVoice(
         clef,
-        ch.midiIn,
+        ch.dyn,
         this.soundfont && g.kind === 'soundfont' ? { player: this.soundfont, preset } : null,
         program,
         track.range ? Math.round((track.range.low + track.range.high) / 2) : 64,
+        track.preset,
       );
       ch.voiceKey = key;
     }
@@ -406,7 +426,7 @@ class TransportEngine {
       resumeAt !== undefined
         ? positionAt(tl, resumeAt).measureIndex
         : Math.max(0, Math.min(project.measureCount - 1, fromMeasure));
-    this.fromSec = resumeAt ?? tl.measureStarts[mi];
+    this.fromSec = resumeAt ?? firstSlotStart(tl, mi);
     this.restSec = this.fromSec;
 
     // Decode every existing take up front so switching sources is instant.
@@ -419,7 +439,7 @@ class TransportEngine {
 
     const countInSec = recording ? tl.beatsPerMeasure * tl.beatSec : 0;
     this.songStartCtx = ctx.currentTime + START_DELAY_SEC + countInSec;
-    this.clicks = buildClicks(tl, mi, recording);
+    this.clicks = buildClicks(tl, this.fromSec, recording);
     this.clickIndex = 0;
     this.noteIndex.clear();
     for (const t of tl.tracks) {
@@ -428,6 +448,7 @@ class TransportEngine {
       this.noteIndex.set(t.trackId, i);
     }
 
+    this.scheduleDynamics(tl);
     this.running = true;
     for (const r of recs) this.startTake(r.trackId, r);
     if (recording && this.recorder) {
@@ -467,7 +488,7 @@ class TransportEngine {
         i++;
         if (schedule && at >= now - 0.005) {
           try {
-            ch!.voice!.play(n.midi, Math.max(at, now), n.dur);
+            ch!.voice!.play(n.midi, Math.max(at, now), n.dur, n.vel);
           } catch {
             // A monophonic Tone synth refuses a note scheduled before its last one
             // (dense hits right after a restart); skip that note, keep the clock running.
@@ -488,6 +509,61 @@ class TransportEngine {
     this.raf = requestAnimationFrame(this.frame);
   };
 
+  /**
+   * Writes every part's dynamics as gain automation from the start position
+   * to the end of the song. Parts without dynamics stay at 1 (mf).
+   */
+  private scheduleDynamics(tl: SongTimeline) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // Dynamics ticks are plain time; fermatas and caesuras bend it (audio/holds.ts).
+    const fromTick = unwarpSec(tl.warp, this.fromSec) / tl.secPerTick;
+    const at = (tick: number) => this.songStartCtx + (warpSec(tl.warp, tick * tl.secPerTick) - this.fromSec);
+    for (const t of tl.tracks) {
+      const ch = this.channels.get(t.trackId);
+      if (!ch) continue;
+      const dyn = ch.dyn.gain;
+      const st = ch.stress.gain;
+      dyn.cancelScheduledValues(0);
+      st.cancelScheduledValues(0);
+      dyn.setValueAtTime(1, now);
+      st.setValueAtTime(1, now);
+      const d = t.dynamics;
+      if (!d) continue;
+      dyn.setValueAtTime(dbToGain(dbAt(d.points, fromTick)), this.songStartCtx);
+      for (const p of d.points) {
+        if (p.tick <= fromTick) continue;
+        const g = dbToGain(p.db);
+        if (p.ramp) dyn.linearRampToValueAtTime(g, at(p.tick));
+        else dyn.setValueAtTime(g, at(p.tick));
+      }
+      let last = this.songStartCtx;
+      d.stresses.forEach((s, i) => {
+        if (s.tick < fromTick) return;
+        const t0 = Math.max(last, at(s.tick));
+        const nextTick = d.stresses[i + 1]?.tick ?? Infinity;
+        const end = Math.max(t0 + 0.01, at(Math.min(s.endTick, nextTick)) - 0.005);
+        const peak = dbToGain(stressPeakDb(s));
+        st.setValueAtTime(peak, t0);
+        if (s.stress === 'fp') {
+          const settle = dbToGain(fpSettleDb(s));
+          st.linearRampToValueAtTime(settle, Math.min(end, t0 + 0.12));
+          st.setValueAtTime(settle, end);
+          st.linearRampToValueAtTime(1, end + 0.004);
+          last = end + 0.004;
+        } else {
+          const hold = s.stress === 'accent' ? 0.02 : 0.07;
+          const fall = s.stress === 'accent' ? 0.15 : 0.4;
+          const h = Math.min(end, t0 + hold);
+          st.setValueAtTime(peak, h);
+          st.linearRampToValueAtTime(1, Math.max(h + 0.002, Math.min(end, t0 + fall)));
+          last = Math.max(h + 0.002, Math.min(end, t0 + fall));
+        }
+      });
+    }
+  }
+
   stop() {
     this.session++;
     const ctx = this.ctx;
@@ -498,6 +574,13 @@ class TransportEngine {
     if (ctx && wasRunning) {
       this.bus.gain.cancelScheduledValues(ctx.currentTime);
       this.bus.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
+      // Back to plain level once the fade is over, for notes heard while editing.
+      for (const ch of this.channels.values()) {
+        for (const g of [ch.dyn.gain, ch.stress.gain]) {
+          g.cancelScheduledValues(ctx.currentTime);
+          g.setValueAtTime(1, ctx.currentTime + 0.15);
+        }
+      }
     }
     for (const id of [...this.takeSources.keys()]) this.stopTake(id);
     if (this.recorder) {
@@ -664,19 +747,22 @@ class TransportEngine {
 }
 
 /** Count-in (recording only) plus metronome clicks on every time-signature beat. */
-function buildClicks(tl: SongTimeline, fromMeasure: number, countIn: boolean): Click[] {
+function buildClicks(tl: SongTimeline, from: number, countIn: boolean): Click[] {
   const out: Click[] = [];
-  const from = tl.measureStarts[fromMeasure];
   if (countIn) {
     for (let b = 0; b < tl.beatsPerMeasure; b++) {
       out.push({ sec: from - (tl.beatsPerMeasure - b) * tl.beatSec, accent: b === 0, countIn: true });
     }
   }
-  for (let mi = fromMeasure; mi < tl.measureLengths.length; mi++) {
-    const start = tl.measureStarts[mi];
-    const end = tl.measureStarts[mi + 1];
-    for (let b = 0; start + b * tl.beatSec < end - 1e-6; b++) {
-      out.push({ sec: start + b * tl.beatSec, accent: b === 0, countIn: false });
+  // Bars in played order, so repeats click too.
+  for (const slot of tl.slots) {
+    if (slot.end <= from + 1e-6) continue;
+    // Beats are counted in plain time, so a fermata spreads them and a caesura delays them.
+    const plainStart = slot.plainStart ?? slot.start;
+    const plainEnd = slot.plainEnd ?? slot.end;
+    for (let b = 0; plainStart + b * tl.beatSec < plainEnd - 1e-6; b++) {
+      const sec = warpSec(tl.warp, plainStart + b * tl.beatSec);
+      if (sec >= from - 1e-6) out.push({ sec, accent: b === 0, countIn: false });
     }
   }
   return out;

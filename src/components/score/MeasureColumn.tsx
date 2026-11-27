@@ -4,7 +4,9 @@ import type { KeySignature, TimeSignature } from '../../types/score';
 import { useEditor, type EventPos } from '../../store/projectStore';
 import { renderColumn, type ColumnCursor, type ColumnHitMap, type SlurPiece, type TrackRenderInput } from './renderColumn';
 import { COLUMN_TOP_PAD, TRACK_HEIGHT } from './layout';
+import { sameHairpin } from '../../lib/dynamics';
 import { columnRegistry } from './columnRegistry';
+import { sameRepeatView, type BarRepeatView } from './drawRepeats';
 
 interface Props {
   tracks: TrackRenderInput[];
@@ -18,6 +20,8 @@ interface Props {
   scale: number;
   cursor: ColumnCursor | null;
   lyricEventId: string | null;
+  dynamicsBelow: boolean;
+  repeat: BarRepeatView | null;
 }
 
 /**
@@ -215,6 +219,9 @@ function sameTracks(a: TrackRenderInput[], b: TrackRenderInput[]) {
       x.selected?.from !== y.selected?.from ||
       x.selected?.to !== y.selected?.to ||
       !sameSlurs(x.slurs, y.slurs) ||
+      !sameHairpin(x.hairpin, y.hairpin) ||
+      x.dynShift !== y.dynShift ||
+      x.aboveShift !== y.aboveShift ||
       x.range?.low !== y.range?.low ||
       x.range?.high !== y.range?.high
     )
@@ -258,6 +265,8 @@ export const MeasureColumn = memo(
     a.timeSignature.beatValue === b.timeSignature.beatValue &&
     a.scale === b.scale &&
     a.lyricEventId === b.lyricEventId &&
+    a.dynamicsBelow === b.dynamicsBelow &&
+    sameRepeatView(a.repeat, b.repeat) &&
     sameCursor(a.cursor, b.cursor) &&
     sameTracks(a.tracks, b.tracks),
 );

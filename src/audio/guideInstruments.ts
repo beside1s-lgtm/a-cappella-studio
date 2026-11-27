@@ -1,12 +1,15 @@
 import * as Tone from 'tone';
-import type { ClefType } from '../types/score';
+import type { ClefType, VoicePreset } from '../types/score';
 import type { SoundFontPlayer } from './soundfont';
 import { drumKind } from '../lib/drums';
 import { synthShapeFor } from '../lib/instruments';
+import { isSamulPreset } from '../samulnori/strokes';
+import { SamulVoice } from './samulVoice';
 
 /** Plays one MIDI-guide note into a voice's channel input. */
 export interface GuideVoice {
-  play(midi: number, when: number, dur: number): void;
+  /** vel: loudness 0..1 when the score gives one (samulnori strokes). */
+  play(midi: number, when: number, dur: number, vel?: number): void;
   dispose(): void;
 }
 
@@ -107,7 +110,9 @@ export function createGuideVoice(
   soundfont: { player: SoundFontPlayer; preset: number } | null,
   program: number,
   centreMidi = 64,
+  preset?: VoicePreset,
 ): GuideVoice {
+  if (preset && isSamulPreset(preset)) return new SamulVoice(dest);
   if (clef === 'percussion') return new PercussionVoice(dest);
   if (soundfont) return new SoundFontVoice(soundfont.player, soundfont.preset, dest, centreMidi);
   return new SynthVoice(dest, program);

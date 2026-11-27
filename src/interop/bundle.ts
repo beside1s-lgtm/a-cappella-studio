@@ -143,14 +143,14 @@ export async function openBundle(file: File): Promise<OpenedBundle> {
   const entries = readZip(buf);
   const byName = new Map(entries.map((e) => [e.name, e]));
   const manEntry = byName.get('bundle.json');
-  if (!manEntry) throw new Error(tr('Not an A Cappella Studio project bundle (bundle.json missing)'));
+  if (!manEntry) throw new Error(tr('Not an School Score Studio project bundle (bundle.json missing)'));
   let raw: unknown;
   try {
     raw = JSON.parse(new TextDecoder().decode(await manEntry.read()));
   } catch {
     throw new Error(tr('bundle.json is not valid JSON'));
   }
-  if (!isObj(raw) || raw.format !== BUNDLE_FORMAT) throw new Error(tr('Not an A Cappella Studio project bundle'));
+  if (!isObj(raw) || raw.format !== BUNDLE_FORMAT) throw new Error(tr('Not an School Score Studio project bundle'));
   if (numOr(raw.version, 1) > BUNDLE_VERSION) throw new Error(tr('The bundle was made by a newer version of the app'));
   const projEntry = byName.get(typeof raw.projectFile === 'string' ? raw.projectFile : 'project.acs.json');
   if (!projEntry) throw new Error(tr('The bundle has no project file'));

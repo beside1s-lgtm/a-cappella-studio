@@ -1,6 +1,6 @@
-# A Cappella Studio
+# School Score Studio (SSS)
 
-아카펠라 합창과 기악합주(오케스트라) 연습을 위한 브라우저 악보 편집기입니다.
+학교 합창(아카펠라), 기악합주(오케스트라), 사물놀이 연습을 위한 브라우저 악보 편집기입니다. Chrome/Edge에서 데스크톱 앱으로 설치할 수 있습니다.
 
 ## 주요 기능
 
@@ -18,7 +18,16 @@
 npm install
 npm run dev      # http://localhost:5173
 npm run build    # 타입 검사 + 배포용 빌드 (dist/)
+npm run preview  # 배포용 빌드를 http://localhost:4173 에서 실행
 ```
+
+## 데스크톱에 설치
+
+Chrome 또는 Edge에서 앱 주소를 연 뒤 주소창 오른쪽의 설치 아이콘(또는 메뉴 > 앱 > 설치)을 누르면
+바탕화면과 시작 메뉴에 School Score Studio가 별도 창 앱으로 설치됩니다.
+배포용 빌드(`npm run build`)로 연 경우 한 번 열고 나면 인터넷 없이도 열립니다.
+설치한 앱으로 `.acs.json`, MIDI, MusicXML 파일을 열 수 있습니다.
+여러 사람이 설치하려면 https 주소(예: GitHub Pages)에 `dist/`를 올려야 합니다.
 
 설계와 진행 상황은 [SESSION_HANDOVER.md](SESSION_HANDOVER.md)에 있습니다.
 
