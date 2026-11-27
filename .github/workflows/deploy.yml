@@ -27,9 +27,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
-      # The site lives under /<repo>/, so every asset path gets that prefix.
-      - run: npx vite build --base=/${{ github.event.repository.name }}/
-      - uses: actions/configure-pages@v5
+      # Uses "/" when a custom domain is active, or "/<repo>/" on github.io.
+      - id: pages
+        uses: actions/configure-pages@v5
+      - run: npx vite build --base=${{ steps.pages.outputs.base_path }}/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
