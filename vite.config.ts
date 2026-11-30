@@ -65,7 +65,7 @@ self.addEventListener('fetch', (event) => {
     // Newest page when online, the cached one offline. Keep standalone HTML guides separate from app root.
     const key = url.pathname.endsWith('.html') && !url.pathname.endsWith('/index.html') ? url.origin + url.pathname : './';
     event.respondWith(
-      fetch(req)
+      fetch(url.href, { cache: 'no-cache' })
         .then((res) => {
           const copy = res.clone();
           if (res.ok) caches.open(CACHE).then((c) => c.put(key, copy));

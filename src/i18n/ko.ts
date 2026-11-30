@@ -1046,7 +1046,6 @@ export const ko: Record<string, string> = {
   'Samulnori': '사물놀이',
   'Samulnori uses a grid score with strokes instead of notes, so switching to or from it starts a new project. The current song can be brought back with Ctrl+Z after creating.': '사물놀이는 음표 대신 타법을 칸에 적는 악보라서, 사물놀이로 바꾸거나 사물놀이에서 바꿀 때는 새 프로젝트로 시작합니다. 만든 뒤에도 Ctrl+Z로 지금 곡을 되돌릴 수 있습니다.',
   'Switching modes starts a new project with the parts, clefs and sounds of that mode. The current song can be brought back with Ctrl+Z after creating.': '모드를 바꾸면 해당 모드의 파트 이름, 음자리표, 소리로 새 프로젝트를 시작합니다. 만든 뒤에도 Ctrl+Z로 지금 곡을 되돌릴 수 있습니다.',
-  'Keep current score (mode only)': '지금 악보 유지 (모드만 바꾸기)',
   'Voices can be added, renamed or removed later.': '성부는 나중에 추가하거나 이름을 바꾸고 지울 수 있습니다.',
   'Mode: a cappella choir, instrumental ensemble or samulnori': '모드: 아카펠라, 기악합주, 사물놀이',
   'Kkwaenggwari, jing, janggu and buk on a grid score with gueum syllables': '꽹과리, 징, 장구, 북을 구음 칸 악보로',

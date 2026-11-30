@@ -35,10 +35,6 @@ export function NewProjectDialog({ onClose, initialMode, fromModeSwitch }: { onC
     onClose();
   };
   const isSamulSwitch = current === 'samulnori' || mode === 'samulnori';
-  const keepScoreSwitch = () => {
-    useEditor.getState().setMode(mode);
-    onClose();
-  };
   const tpl = ENSEMBLE_TEMPLATES.find((x) => x.id === template) ?? ENSEMBLE_TEMPLATES[0];
   const choice = (m: ProjectMode, title: string, note: string) => (
     <button
@@ -150,15 +146,6 @@ export function NewProjectDialog({ onClose, initialMode, fromModeSwitch }: { onC
             </div>
           )}
           <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-            {fromModeSwitch && !isSamulSwitch && mode !== current && (
-              <button
-                type="button"
-                onClick={keepScoreSwitch}
-                className="mr-auto text-xs text-slate-400 underline-offset-2 hover:text-slate-200 hover:underline"
-              >
-                {t('Keep current score (mode only)')}
-              </button>
-            )}
             <button
               type="button"
               onClick={onClose}
