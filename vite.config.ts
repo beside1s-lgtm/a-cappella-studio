@@ -6,6 +6,8 @@ import tailwindcss from '@tailwindcss/vite';
 const PUBLIC_FILES = [
   'manifest.webmanifest',
   'favicon.ico',
+  'tutorial.html',
+  'tutorial-simple.html',
   'icons/icon-16.png',
   'icons/icon-32.png',
   'icons/icon-48.png',
@@ -60,15 +62,16 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
   if (url.pathname.endsWith('.sf2') || url.pathname.endsWith('.sf3')) return; // engine's own cache
   if (req.mode === 'navigate') {
-    // Newest page when online, the cached one offline.
+    // Newest page when online, the cached one offline. Keep standalone HTML guides separate from app root.
+    const key = url.pathname.endsWith('.html') && !url.pathname.endsWith('/index.html') ? url.origin + url.pathname : './';
     event.respondWith(
       fetch(req)
         .then((res) => {
           const copy = res.clone();
-          if (res.ok) caches.open(CACHE).then((c) => c.put('./', copy));
+          if (res.ok) caches.open(CACHE).then((c) => c.put(key, copy));
           return res;
         })
-        .catch(() => caches.match('./')),
+        .catch(() => caches.match(key)),
     );
     return;
   }

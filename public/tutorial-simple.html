@@ -568,8 +568,8 @@
         </button>
       </div>
       <div class="key-strip">
-        <span class="key-chip">새 프로젝트</span>
-        <span class="key-chip">파일 열기 <kbd>Ctrl+O</kbd></span>
+        <span class="key-chip">팀장 · 팀원 · 혼자 쓰기</span>
+        <span class="key-chip">열기 <kbd>Ctrl+O</kbd></span>
         <span class="key-chip">자동 저장</span>
       </div>
     </section>
@@ -639,17 +639,21 @@
         <span class="key-chip"><kbd>/</kbd> 반 칸</span>
         <span class="key-chip"><kbd>↑</kbd><kbd>↓</kbd> ▲▼</span>
         <span class="key-chip"><kbd>-</kbd> 음영</span>
+        <span class="key-chip">시작 장단</span>
       </div>
     </section>
 
-    <!-- 04: Playback & Overdubbing -->
+    <!-- 04: Playback, Multi-Take & Phone -->
     <section class="card">
       <div class="card-top">
         <div class="card-title-row">
           <span class="num">04</span>
-          <h2>재생 · 녹음 · 믹서</h2>
+          <h2>재생 · 멀티 테이크 · 휴대폰</h2>
         </div>
-        <button type="button" id="qMixPlay" class="btn emerald">화음 듣기</button>
+        <div class="row">
+          <button type="button" id="qTakeSwitch" class="btn">녹음 1</button>
+          <button type="button" id="qMixPlay" class="btn emerald">화음 듣기</button>
+        </div>
       </div>
 
       <div class="row">
@@ -663,16 +667,17 @@
       <div class="key-strip">
         <span class="key-chip"><kbd>Enter</kbd> 처음부터</span>
         <span class="key-chip"><kbd>Space</kbd> 일시정지</span>
-        <span class="key-chip">녹음 = 1마디 예비박 → TAKE</span>
+        <span class="key-chip">최대 10개 녹음 비교</span>
+        <span class="key-chip">휴대폰 = 가로 재생 · 마디 탭 이동</span>
       </div>
     </section>
 
-    <!-- 05: Arrange Tools & Check -->
+    <!-- 05: Arrange, Check & Scoring -->
     <section class="card">
       <div class="card-top">
         <div class="card-title-row">
           <span class="num">05</span>
-          <h2>편곡 · 화성 검사</h2>
+          <h2>편곡 · 검사 · 채점</h2>
         </div>
         <button type="button" id="qFixToggle" class="btn on">교정 전 ↔ 교정 후</button>
       </div>
@@ -684,26 +689,26 @@
         <span class="flow-arrow">→</span>
         <div class="flow-step">2~4성부 화음</div>
         <span class="flow-arrow">→</span>
-        <div class="flow-step">화성 검사 · 보정</div>
+        <div class="flow-step">검사 · 채점 · 보정</div>
       </div>
 
       <div class="paper" style="display:flex;align-items:center;justify-content:space-between;gap:0.6rem;padding:0.55rem 0.75rem;">
         <svg id="qFixSvg" width="180" height="54" viewBox="0 0 180 54"></svg>
-        <span id="qFixLabel" style="font-size:0.78rem;font-weight:700;color:#B45309;">평행 5도 감지</span>
+        <span id="qFixLabel" style="font-size:0.78rem;font-weight:700;color:#B45309;">평행 5도 · 64%</span>
       </div>
 
       <div class="key-strip">
-        <span class="key-chip">서버 전송 없음</span>
+        <span class="key-chip">음정 ±50센트 · 박자 ±80ms 채점</span>
         <span class="key-chip">실행 취소 <kbd>Ctrl+Z</kbd></span>
       </div>
     </section>
 
-    <!-- 06: Save, Print, Team, Install -->
+    <!-- 06: Save, Mixdown, Print, Team, Install -->
     <section class="card">
       <div class="card-top">
         <div class="card-title-row">
           <span class="num">06</span>
-          <h2>저장 · 인쇄 · 공유 · 설치</h2>
+          <h2>저장 · 완성본 · 팀 · 설치</h2>
         </div>
         <span class="badge">원클릭 작업</span>
       </div>
@@ -724,8 +729,8 @@
             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
             <polyline points="14 2 14 8 20 8" />
           </svg>
-          <span class="icon-tile-main">악보 인쇄</span>
-          <span class="icon-tile-sub">A4 PDF 저장</span>
+          <span class="icon-tile-main">인쇄 · 변환</span>
+          <span class="icon-tile-sub">A4 PDF · XML 가져오기</span>
         </div>
 
         <div class="icon-tile">
@@ -734,16 +739,16 @@
             <polyline points="16 6 12 2 8 6" />
             <line x1="12" y1="2" x2="12" y2="15" />
           </svg>
-          <span class="icon-tile-main">DAW 스템</span>
-          <span class="icon-tile-sub">WAV ZIP · MIDI · XML</span>
+          <span class="icon-tile-main">완성본 · 스템</span>
+          <span class="icon-tile-sub">합본 WAV · 스템 ZIP</span>
         </div>
 
         <div class="icon-tile">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6EE7B7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" />
           </svg>
-          <span class="icon-tile-main">팀 폴더</span>
-          <span class="icon-tile-sub">Drive 초대 코드</span>
+          <span class="icon-tile-main">팀장 · 팀원</span>
+          <span class="icon-tile-sub">초대 링크 · 연습 · 제출</span>
         </div>
 
         <div class="icon-tile">
@@ -752,7 +757,7 @@
             <line x1="8" y1="20" x2="16" y2="20" />
           </svg>
           <span class="icon-tile-main">앱 설치</span>
-          <span class="icon-tile-sub">주소창 설치 아이콘</span>
+          <span class="icon-tile-sub">PC 앱 · 휴대폰 가로</span>
         </div>
 
         <div class="icon-tile">
@@ -1000,7 +1005,15 @@
       });
       drawQSamul();
 
-      /* 04: Quick Mixer */
+      /* 04: Quick Mixer & Multi-Take */
+      let qTakeNum = 1;
+      document.getElementById('qTakeSwitch').addEventListener('click', (e) => {
+        qTakeNum = qTakeNum === 1 ? 2 : 1;
+        e.currentTarget.textContent = `녹음 ${qTakeNum}`;
+        e.currentTarget.classList.toggle('on', qTakeNum === 2);
+        const t = audio().currentTime;
+        tone(qTakeNum === 1 ? 76 : 79, t, 0.35, 0.1, 'sine');
+      });
       const qMix = {
         mode: 'all',
         sel: 0,
@@ -1068,7 +1081,7 @@
           <line x1="53" y1="24" x2="111" y2="14" stroke="#64748B" stroke-dasharray="2 2" />
           <line x1="53" y1="34" x2="111" y2="${y2}" stroke="${c1}" stroke-width="1.6" />
         `;
-        lbl.textContent = qFixed ? '화성 교정 완료' : '평행 5도 감지';
+        lbl.textContent = qFixed ? '화성 교정 완료 · 92%' : '평행 5도 · 64%';
         lbl.style.color = qFixed ? '#059669' : '#B45309';
       }
       document.getElementById('qFixToggle').addEventListener('click', (e) => {

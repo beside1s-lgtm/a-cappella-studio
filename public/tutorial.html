@@ -1349,14 +1349,14 @@
         <h1>읽기만 하는 매뉴얼 대신, 직접 눌러보고 들어보는 기능 카달로그</h1>
         <p>
           School Score Studio는 NWC 스타일 키보드 악보 입력, 내장 GeneralUser GS 악기 소리 재생,
-          오버더빙 오디오·비디오 녹음, MP3 멜로디 추출, 자동 화음, A4 PDF 인쇄, Google Drive 팀 폴더 공유를
-          설치나 로그인 없이 브라우저에서 바로 처리합니다.
+          오버더빙 오디오·비디오 녹음(성부별 멀티 테이크), 녹음 채점·보정, MP3 멜로디 추출, 자동 화음,
+          완성본 스테레오 WAV, A4 PDF 인쇄, 팀장/팀원 Google Drive 협업을 브라우저에서 바로 처리합니다.
         </p>
         <div class="hero-highlights">
-          <span class="hero-tag">자동 저장 (500ms 디바운스)</span>
-          <span class="hero-tag">실행 취소 최대 200단계</span>
-          <span class="hero-tag">서버 업로드 없는 로컬 DSP 분석</span>
-          <span class="hero-tag">Chrome / Edge 데스크톱 PWA 설치</span>
+          <span class="hero-tag">역할 시작 (팀장 · 팀원 · 혼자 쓰기)</span>
+          <span class="hero-tag">휴대폰 가로 재생 화면</span>
+          <span class="hero-tag">녹음 채점 · 멀티 테이크</span>
+          <span class="hero-tag">완성본 WAV · PWA 설치</span>
         </div>
       </div>
 
@@ -1406,10 +1406,10 @@
             <div class="guide-block">
               <h3>핵심 구조</h3>
               <ol class="step-list">
-                <li><strong>상단 헤더</strong>: 곡 제목, 모드, 파일(새로 만들기/열기/저장/내보내기/팀 폴더), 재생·녹음, 템포·박자·조·마디 수를 조절합니다.</li>
-                <li><strong>좌측 사이드바</strong>: 성부/악기별 솔로(S)·뮤트(M)·볼륨·MIDI/TAKE 전환, 음자리표, 권장 음역, 가이드 사운드폰트를 설정합니다.</li>
-                <li><strong>중앙 무대</strong>: <code>악보 편집</code>, <code>파트 집중</code>(1.3배 확대), <code>합창 그리드</code>(비디오 멀티뷰) 탭과 우측 <code>편곡 도구</code>를 엽니다.</li>
-                <li><strong>하단 입력줄</strong>: 오선 모드에서는 음표 길이·임시표·셈여림·도돌이표를, 사물놀이 모드에서는 타법·가락 설정을 표시합니다.</li>
+                <li><strong>첫 화면 &amp; 기기 맞춤</strong>: 시작 시 <code>팀장</code> · <code>팀원</code> · <code>팀 없이 쓰기</code>를 고릅니다. 휴대폰은 <strong>가로 재생 전용 화면</strong>으로 열립니다.</li>
+                <li><strong>상단 헤더</strong>: 곡 제목, 모드, 파일(새로 만들기/열기/저장/내보내기), <code>팀</code>·<code>팀 폴더에 저장</code>, 재생·녹음, 템포·박자·조·마디 수를 조절합니다.</li>
+                <li><strong>좌측 사이드바</strong>: 성부별 S/M·볼륨·MIDI/TAKE 전환, <code>재생할 녹음</code>(최대 10개) 선택, 음자리표, 권장 음역, 가이드 사운드폰트를 설정합니다.</li>
+                <li><strong>중앙 무대 &amp; 하단 도구줄</strong>: <code>악보 편집</code>·<code>파트 집중</code>·<code>합창 그리드</code>와 우측 <code>편곡 도구</code>(채점 포함), 하단 입력줄을 사용합니다.</li>
               </ol>
             </div>
             <div class="tip-box">
@@ -1425,6 +1425,7 @@
                 <button type="button" class="btn" data-zone-btn="sidebar">사이드바</button>
                 <button type="button" class="btn" data-zone-btn="stage">중앙 무대</button>
                 <button type="button" class="btn" data-zone-btn="footer">하단 도구줄</button>
+                <button type="button" class="btn" data-zone-btn="entry">첫 화면·휴대폰</button>
               </div>
             </div>
 
@@ -1432,7 +1433,8 @@
               <div class="ana-zone ana-header active" data-zone="header">
                 <span class="mini-pill">제목 없는 편곡</span>
                 <span class="mini-pill">아카펠라</span>
-                <span class="mini-pill">새로 만들기 · 열기 · 저장 · 내보내기 · 팀 폴더</span>
+                <span class="mini-pill">새로 만들기 · 열기 · 저장 · 내보내기</span>
+                <span class="mini-pill">팀 · 팀 폴더에 저장</span>
                 <span class="mini-pill">재생 · 일시정지 · 정지 · 녹음</span>
                 <span class="mini-pill">템포 96 · 4/4 · C 장조 · 마디 8</span>
               </div>
@@ -1649,11 +1651,11 @@
                 <li><strong>장단 틀</strong>: 한 줄이 한 장단(마디)이며 실선 상자가 1박, 점선 칸이 분박(8분음표=1칸)입니다. (예: 3분박 4박 = 12칸)</li>
                 <li><strong>타법 입력</strong>: 칸을 클릭한 뒤 숫자 <kbd>1</kbd>~<kbd>9</kbd> 또는 아래 타법 버튼을 누릅니다. <kbd>0</kbd>은 빈 칸, <kbd>/</kbd>는 반 칸(16분음표 2개) 입력입니다.</li>
                 <li><strong>꾸밈음·표시</strong>: <kbd>Shift</kbd>+숫자로 앞 꾸밈음(예: 기덕), <kbd>↑</kbd>/<kbd>↓</kbd>로 ▲▼ 강세, <kbd>-</kbd>로 장구 궁채 음영, <code>대/중/소</code> 배지, 줄 반복(×N)을 붙입니다.</li>
-                <li><strong>표기 &amp; 배치</strong>: 하단에서 <code>구음(갱·덩)</code> ↔ <code>부호(○·Φ)</code> 전환, <code>악기별</code> ↔ <code>장단별</code> 배치를 언제든 바꿀 수 있습니다.</li>
+                <li><strong>표기 &amp; 배치</strong>: 1줄 도구줄 안의 선택 상자에서 <code>구음 ↔ 부호(○·Φ)</code> 및 <code>악기별 ↔ 장단별</code> 배치를 바로 바꿀 수 있습니다.</li>
               </ol>
             </div>
             <div class="tip-box">
-              <strong>가락·장단 머리:</strong> 줄에서 '가락·장단 시작'을 켜면 휘모리, 자진모리, 동살풀이 같은 장단 이름과 템포 표기, 박 묶음(예: <code>3 3 2 2 2</code>)을 함께 적을 수 있습니다.
+              <strong>시작 장단(가락 머리):</strong> 도구줄의 <code>시작 장단</code>을 체크하면 아래 줄이 펼쳐져 휘모리·자진모리·동살풀이 같은 장단 이름, 가락 이름, 템포 표기, 박 묶음(예: <code>3 3 2 2 2</code>)을 함께 적을 수 있습니다.
             </div>
           </div>
 
@@ -1690,35 +1692,35 @@
         </div>
       </article>
 
-      <!-- CARD 5: Mixer, Guide SoundFont & Overdub Recording -->
+      <!-- CARD 5: Mixer, Multi-Take & Phone Player -->
       <article class="catalog-card" data-category="audio" data-card="5">
         <div class="card-header">
           <span class="card-num">05</span>
           <div class="card-title-group">
-            <h2 class="card-title">성부별 믹서 · 가이드 음원 · 오버더빙 녹음</h2>
-            <p class="card-subtitle">전체/솔로/연습 모드로 내 파트만 빼고 반주를 들으며 녹음하고, 싱크 오프셋과 비디오 합창 그리드를 맞추는 흐름입니다.</p>
+            <h2 class="card-title">성부별 믹서 · 멀티 테이크 · 휴대폰 가로 재생</h2>
+            <p class="card-subtitle">한 성부에 녹음을 최대 10개까지 쌓아 비교하고, 휴대폰에서는 가로 재생 전용 화면으로 마디를 눌러 바로 연습합니다.</p>
           </div>
           <span class="tried-badge">미체험</span>
         </div>
         <div class="card-body">
           <div class="guide-col">
             <div class="guide-block">
-              <h3>오버더빙 녹음 4단계</h3>
+              <h3>오버더빙 &amp; 멀티 테이크 4단계</h3>
               <ol class="step-list">
-                <li><strong>모드 선택</strong>: 상단에서 재생 모드를 <code>연습</code>(내 성부만 빼고 재생) 또는 <code>전체</code>로 두고, 녹음 종류(<code>오디오</code> / <code>비디오</code>)를 고릅니다.</li>
-                <li><strong>녹음 시작</strong>: 성부를 선택하고 빨간 녹음 버튼을 누르면 <strong>1마디 예비 박(카운트인)</strong> 후 녹음이 시작됩니다. 녹음 중인 성부는 자동으로 무음 처리됩니다.</li>
-                <li><strong>소스 전환 &amp; 싱크</strong>: 녹음이 끝나면 해당 성부가 자동으로 <code>TAKE</code>로 전환됩니다. 밀림이 있으면 <code>싱크(-500~+500ms)</code> 슬라이더로 맞춥니다(양수 = 늦게 재생).</li>
-                <li><strong>합창 그리드</strong>: 비디오 테이크를 여러 성부로 녹음하면 중앙 <code>합창 그리드</code> 탭에서 1~3x3 화면으로 동시에 재생·스포트라이트할 수 있습니다.</li>
+                <li><strong>모드 선택</strong>: 상단에서 <code>연습</code>(내 성부만 빼고 재생) 또는 <code>전체</code>를 두고 <code>오디오</code> / <code>비디오</code>를 고릅니다.</li>
+                <li><strong>예비 박 &amp; 녹음</strong>: 빨간 녹음 버튼을 누르면 <strong>1마디 예비 박</strong> 뒤 녹음됩니다. 다시 녹음해도 이전 테이크가 지워지지 않고 성부당 <strong>최대 10개</strong>까지 보관됩니다.</li>
+                <li><strong>녹음 고르기 &amp; 싱크</strong>: 녹음이 2개 이상이면 <code>재생할 녹음</code> 목록이 생겨 <strong>재생 중에도 즉시 바꿔 비교</strong>할 수 있습니다. 싱크와 채점 점수는 녹음마다 따로 유지됩니다.</li>
+                <li><strong>합창 그리드</strong>: 비디오 테이크는 중앙 <code>합창 그리드</code> 탭에서 1~3x3 화면으로 동시에 재생·스포트라이트합니다.</li>
               </ol>
             </div>
             <div class="tip-box">
-              <strong>가이드 음원:</strong> 처음 실행 시 약 31MB의 <code>GeneralUser GS</code> 사운드폰트를 백그라운드에서 받아 캐시하며, 필요 시 개인 <code>.sf2/.sf3</code> 파일이나 내장 신스로 전환할 수 있습니다.
+              <strong>휴대폰 가로 재생 화면:</strong> 휴대폰(좁은 터치 화면)에서는 편집 대신 재생 전용 화면이 열립니다. <code>솔로</code> 시 선택한 파트만 확대 표시되고, 악보 왼쪽 이름 옆 <code>S/M</code>, 상단 <code>‹ N마디부터 ›</code> 또는 악보의 원하는 마디를 탭해 바로 그 위치부터 재생합니다(주소 <code>?view=player</code> / <code>?view=editor</code> 전환 가능).
             </div>
           </div>
 
           <div class="lab-col">
             <div class="lab-head">
-              <span class="lab-label">미니 체험: 라이브 성부 믹서</span>
+              <span class="lab-label">미니 체험: 멀티 테이크 믹서</span>
               <div class="lab-controls">
                 <button type="button" class="btn on" data-pmode="all">전체</button>
                 <button type="button" class="btn" data-pmode="solo">솔로</button>
@@ -1731,35 +1733,35 @@
             <div class="mixer-list" id="mixerList"></div>
 
             <div class="status-strip">
-              <span id="mixerStatus">재생 중에도 S/M, 볼륨, 전체/솔로/연습 모드를 바꾸면 소리가 즉시 반영됩니다.</span>
+              <span id="mixerStatus">소프라노의 '재생할 녹음' 목록을 바꾸면 테이크별 싱크와 소리가 즉시 전환됩니다.</span>
             </div>
           </div>
         </div>
       </article>
 
-      <!-- CARD 6: Arrange Tools & Harmony Check -->
+      <!-- CARD 6: Arrange Tools, Scoring & Correction -->
       <article class="catalog-card" data-category="tools" data-card="6">
         <div class="card-header">
           <span class="card-num">06</span>
           <div class="card-title-group">
-            <h2 class="card-title">편곡 도구 4종 (MP3 멜로디 · 자동 화음 · 화성 검사 · 보정)</h2>
-            <p class="card-subtitle">API 키나 서버 전송 없이 브라우저 내부 워커(DSP)로 멜로디를 따고, 화음을 붙이고, 화성 오류와 녹음 음정을 보정합니다.</p>
+            <h2 class="card-title">편곡 도구 (MP3 멜로디 · 자동 화음 · 화성 검사 · 채점 및 보정)</h2>
+            <p class="card-subtitle">서버 전송 없이 로컬 DSP로 멜로디를 따고, 화음을 붙이고, 화성 오류 검사 및 녹음 채점·음정 박자 보정을 수행합니다.</p>
           </div>
           <span class="tried-badge">미체험</span>
         </div>
         <div class="card-body">
           <div class="guide-col">
             <div class="guide-block">
-              <h3>4가지 편곡 도구 요약</h3>
+              <h3>4가지 편곡·분석 도구 요약</h3>
               <ol class="step-list">
-                <li><strong>MP3 멜로디</strong>: MP3/WAV 파일 또는 Chrome/Edge <code>탭 소리 가져오기</code>(YouTube 등)에서 주 멜로디·베이스를 추출해 성부 음역에 맞춰 악보에 넣습니다.</li>
-                <li><strong>화음</strong>: 멜로디 성부와 마디 범위를 고르고 코드(<code>추천</code> 버튼으로 자동 채우기 가능)를 정하면 2~4성부 화음을 한 번에 생성합니다.</li>
-                <li><strong>화성 검사</strong>: 직접 쓴 악보에서 <code>평행 5도·8도</code>, <code>해결되지 않은 불협화음</code>, <code>성부 교차</code>를 찾아 이유와 최소 수정안을 제안합니다.</li>
-                <li><strong>보정</strong>: 녹음된 테이크를 악보 음표 기준으로 음량(-16 dBFS), 음정(노트 단위), 박자(시작점)로 비파괴 보정합니다.</li>
+                <li><strong>MP3 멜로디</strong>: MP3/WAV 파일 또는 Chrome/Edge <code>탭 소리 가져오기</code>에서 주 멜로디·베이스를 추출해 성부 음역에 맞춰 악보에 넣습니다.</li>
+                <li><strong>화음</strong>: 멜로디와 코드를 정하면 2~4성부 화음을 한 번에 생성합니다.</li>
+                <li><strong>화성 검사</strong>: 직접 쓴 악보에서 <code>평행 5도·8도</code>, <code>해결되지 않은 불협화음</code>, <code>성부 교차</code>를 찾아 교정안을 제안합니다.</li>
+                <li><strong>채점 &amp; 보정</strong>: 보정 탭 상단 <strong>채점</strong>이 음정(<code>±50센트</code>)·박자(<code>±80ms</code>) 점수와 연습할 마디를 알려주고 악보 마디에 색을 칠합니다. 아래 슬라이더로 음량(-16 dBFS)·음정·박자를 비파괴 보정합니다.</li>
               </ol>
             </div>
             <div class="tip-box">
-              <strong>실행 취소 호환:</strong> MP3 멜로디 배치, 자동 화음 쓰기, 화성 검사 교정은 모두 단 1회의 <kbd>Ctrl</kbd>+<kbd>Z</kbd>로 한 번에 되돌릴 수 있습니다.
+              <strong>채점 팁 &amp; 실행 취소:</strong> 채점 시 가이드 소리가 마이크에 들어가지 않도록 이어폰을 사용하세요. 악보 수정 도구들은 <kbd>Ctrl</kbd>+<kbd>Z</kbd> 1회로 되돌릴 수 있습니다.
             </div>
           </div>
 
@@ -1768,7 +1770,7 @@
               <button type="button" class="btn on" data-tooltab="melody">MP3 멜로디</button>
               <button type="button" class="btn" data-tooltab="harmony">자동 화음</button>
               <button type="button" class="btn" data-tooltab="check">화성 검사</button>
-              <button type="button" class="btn" data-tooltab="correct">녹음 보정</button>
+              <button type="button" class="btn" data-tooltab="correct">채점 · 보정</button>
             </div>
 
             <!-- Tab 1: MP3 Melody -->
@@ -1839,8 +1841,24 @@
               </div>
             </div>
 
-            <!-- Tab 4: Correction -->
+            <!-- Tab 4: Scoring & Correction -->
             <div class="subtab-panel" data-toolpanel="correct">
+              <div class="guide-block" style="margin:0;">
+                <div class="lab-head" style="margin-bottom:0.4rem;">
+                  <strong style="font-size:0.8rem;color:#F1F5F9;">녹음 채점 (음정 ±50센트 · 박자 ±80ms)</strong>
+                  <div class="lab-controls">
+                    <button type="button" class="btn on" data-score-take="take1">1차 녹음 (68%)</button>
+                    <button type="button" class="btn" data-score-take="take2">재녹음 (91%)</button>
+                  </div>
+                </div>
+                <div id="scoringBreakdown" style="font-size:0.76rem;display:flex;flex-direction:column;gap:0.35rem;"></div>
+                <label style="display:flex;align-items:center;gap:0.45rem;margin-top:0.5rem;font-size:0.74rem;color:#CBD5E1;cursor:pointer;">
+                  <input type="checkbox" id="scoreTintCheck" checked />
+                  악보의 마디마다 채점 결과 색 표시
+                </label>
+                <div id="scoringBarsPreview" style="display:grid;grid-template-columns:repeat(4,1fr);gap:0.35rem;margin-top:0.45rem;"></div>
+              </div>
+
               <div style="display:flex;flex-direction:column;gap:0.45rem;">
                 <label style="display:flex;align-items:center;gap:0.6rem;font-size:0.76rem;">
                   <span style="min-width:76px;">음정 보정</span>
@@ -1862,47 +1880,48 @@
         </div>
       </article>
 
-      <!-- CARD 7: Export, Print & Team Collaboration -->
+      <!-- CARD 7: Export, Mixdown, Print & Team Collaboration -->
       <article class="catalog-card" data-category="share" data-card="7">
         <div class="card-header">
           <span class="card-num">07</span>
           <div class="card-title-group">
-            <h2 class="card-title">내보내기 · A4 PDF 인쇄 · 팀 폴더 협업</h2>
-            <p class="card-subtitle">DAW용 정렬 WAV 스템, A4 악보 PDF 인쇄, MIDI/MusicXML, Google Drive 팀 폴더 공유 방법을 살펴봅니다.</p>
+            <h2 class="card-title">완성본 WAV · 내보내기 · A4 인쇄 · 팀장/팀원 협업</h2>
+            <p class="card-subtitle">들리는 녹음을 합친 완성본 스테레오 WAV, DAW 스템, A4 인쇄, 팀장/팀원 Google Drive 협업 방식을 살펴봅니다.</p>
           </div>
           <span class="tried-badge">미체험</span>
         </div>
         <div class="card-body">
           <div class="guide-col">
             <div class="guide-block">
-              <h3>상황별 추천 내보내기</h3>
+              <h3>상황별 추천 내보내기 &amp; 협업</h3>
               <ol class="step-list">
-                <li><strong>연습용 PDF 악보</strong>: 헤더 <code>내보내기</code> → <code>악보 인쇄 (PDF)</code> → 인쇄 창에서 <strong>PDF로 저장</strong> 선택 (A4 여백 1.5cm 자동 배치).</li>
-                <li><strong>DAW 믹싱용 WAV</strong>: <code>Raw</code>(원본) 또는 <code>Processed</code>(보정 적용)로 성부별 48kHz/24-bit WAV를 ZIP으로 한 번에 받습니다.</li>
-                <li><strong>타 악보 프로그램 호환</strong>: <code>.mid</code>(96 PPQ), <code>.musicxml/.mxl</code> 가져오기·내보내기 지원 (사물놀이는 MIDI 드럼 채널 10 사용).</li>
-                <li><strong>PDF 악보로 시작하기</strong>: PDF는 바로 불러올 수 없습니다. <strong>MuseScore 4</strong>(파일 → 가져오기 → PDF, 온라인 변환) 또는 무료 프로그램 <strong>Audiveris</strong>로 <code>.musicxml/.mxl</code>로 바꾼 뒤 <code>내보내기</code> → <code>MIDI 또는 MusicXML 가져오기</code>로 불러오면 바로 재생됩니다. 인쇄 악보는 대체로 잘 인식되지만 스캔본·사진·손글씨는 음표가 틀릴 수 있으니 가져온 뒤 한 번 들어 보고 고치세요.</li>
-                <li><strong>팀 녹음 합치기</strong>: <code>팀 폴더</code>(Google Drive + Apps Script 초대 코드) 또는 <code>.acsbundle.zip</code> 번들 파일로 성부별 녹음을 주고받습니다.</li>
+                <li><strong>완성본 (파일 하나로)</strong>: 내보내기 창 맨 위 <code>완성본 받기 (WAV)</code>는 녹음(TAKE)이 켜지고 음소거되지 않은 성부들을 보정·볼륨·싱크 그대로 섞어 <code>제목_mix.wav</code>(44.1kHz 스테레오)로 만듭니다.</li>
+                <li><strong>DAW 믹싱용 스템</strong>: <code>Raw</code>(원본) 또는 <code>Processed</code>(보정 적용)로 성부별 모노 WAV를 ZIP으로 한 번에 받습니다.</li>
+                <li><strong>연습용 PDF 인쇄 &amp; 타 프로그램 호환</strong>: <code>악보 인쇄 (PDF)</code>로 A4 PDF 저장, <code>.mid</code>·<code>.musicxml/.mxl</code>·<code>.acsbundle.zip</code> 번들을 지원합니다.</li>
+                <li><strong>PDF 악보 가져오기 안내</strong>: PDF는 바로 열 수 없습니다. <strong>MuseScore 4</strong> 또는 무료 <strong>Audiveris</strong>로 <code>MusicXML(.musicxml/.mxl)</code>로 변환한 뒤 가져오세요.</li>
+                <li><strong>팀장 / 팀원 협업</strong>: 팀장은 Drive 팀 폴더와 템플릿 스크립트로 팀을 만들어 곡·파트를 배부하고 연습량과 녹음을 확인하며, 팀원은 초대 링크로 이름만 입력해 연습·녹음·제출합니다.</li>
               </ol>
             </div>
           </div>
 
           <div class="lab-col">
             <div class="lab-head">
-              <span class="lab-label">미니 체험: 내보내기 &amp; 협업 카달로그</span>
+              <span class="lab-label">미니 체험: 내보내기 &amp; 팀 협업 카달로그</span>
               <div class="lab-controls">
-                <button type="button" class="btn on" data-exptab="stems">WAV 스템 정렬</button>
+                <button type="button" class="btn on" data-exptab="stems">완성본 · 스템 WAV</button>
                 <button type="button" class="btn" data-exptab="print">A4 인쇄 미리보기</button>
-                <button type="button" class="btn" data-exptab="team">팀 폴더 3단계</button>
+                <button type="button" class="btn" data-exptab="team">팀장 · 팀원 협업</button>
               </div>
             </div>
 
             <div id="expPanelStems" class="subtab-panel active">
               <div class="lab-controls">
-                <button type="button" id="stemAlignToggle" class="btn on">1마디(0초) 자동 정렬 보기</button>
+                <button type="button" id="stemMixBtn" class="btn on">완성본 (스테레오 합본)</button>
+                <button type="button" id="stemAlignToggle" class="btn">개별 스템 (1마디 정렬)</button>
               </div>
               <div class="stem-timeline" id="stemTimeline"></div>
               <div class="status-strip">
-                <span id="stemExplain">각 테이크의 레이턴시와 싱크 오프셋을 계산해 1마디 이전은 자르고 늦은 시작은 무음을 채워 DAW에서 바로 맞물립니다.</span>
+                <span id="stemExplain">완성본 받기는 현재 믹서에서 TAKE로 들리는 성부만 -1 dBFS 기준으로 합쳐 스테레오 WAV 하나로 내려받습니다.</span>
               </div>
             </div>
 
@@ -1916,14 +1935,11 @@
             </div>
 
             <div id="expPanelTeam" class="subtab-panel">
-              <div class="guide-block" style="margin:0;">
-                <h3>팀 폴더 진행 흐름 (Google 로그인 불필요)</h3>
-                <ol class="step-list">
-                  <li><strong>초기 1회 설정 (대표 1명)</strong>: <code>script.google.com</code>에 제공된 설정 스크립트를 웹 앱으로 배포하고 Drive 폴더 링크와 함께 <code>초대 코드</code>를 생성합니다.</li>
-                  <li><strong>팀원 참여</strong>: 팀원은 초대 링크를 열거나 초대 코드를 붙여 넣은 뒤 <strong>1. 닉네임·내 성부 선택 → 2. 다른 성부 들으며 녹음 → 3. 올려서 교체</strong>를 누릅니다.</li>
-                  <li><strong>Drive 폴더 없이 공유할 때</strong>: 대화상자 하단 <code>내 모음을 파일로 저장</code>(.acsbundle.zip) 후 팀원이 <code>팀원 파일 추가</code>로 성부별로 합칠 수 있습니다.</li>
-                </ol>
+              <div class="lab-controls">
+                <button type="button" class="btn on" data-teamrole="leader">팀장 흐름 보기</button>
+                <button type="button" class="btn" data-teamrole="member">팀원 흐름 보기</button>
               </div>
+              <div class="guide-block" id="teamRoleGuide" style="margin:0;"></div>
             </div>
           </div>
         </div>
@@ -1942,15 +1958,14 @@
         <div class="card-body">
           <div class="guide-col">
             <div class="guide-block">
-              <h3>데스크톱 앱(PWA) 설치 방법</h3>
+              <h3>데스크톱(PWA) 및 휴대폰 사용 방법</h3>
               <ol class="step-list">
-                <li>Chrome 또는 Edge에서 School Score Studio 주소(예: HTTPS 또는 localhost)를 엽니다.</li>
-                <li>주소창 오른쪽 끝 <strong>앱 설치 아이콘</strong>(또는 브라우저 메뉴 &gt; 앱 &gt; 이 사이트를 앱으로 설치)을 누릅니다.</li>
-                <li>설치 후에는 인터넷 연결이 없어도 앱이 열리며, 탐색기에서 <code>.acs.json</code>, <code>.mid</code>, <code>.musicxml</code> 파일을 앱으로 바로 열 수 있습니다.</li>
+                <li><strong>PC 앱 설치</strong>: Chrome 또는 Edge 주소창 오른쪽 <strong>앱 설치 아이콘</strong>을 누르면 바탕화면 창 앱으로 설치되며, 오프라인 실행 및 <code>.acs.json</code>·<code>.mid</code>·<code>.musicxml</code> 파일 연결이 됩니다.</li>
+                <li><strong>휴대폰 사용</strong>: 휴대폰에서는 가로 재생 전용 화면이 열립니다. iPhone Safari에서는 <strong>공유 → 홈 화면에 추가</strong>를 하면 주소창 없이 넓게 볼 수 있고, 주소 뒤에 <code>?view=editor</code> / <code>?view=player</code>를 붙여 모드를 바꿀 수도 있습니다.</li>
               </ol>
             </div>
             <div class="tip-box">
-              <strong>자동 저장 주의:</strong> 브라우저 자동 저장(<code>localStorage</code>)은 최근 작업 1곡만 보관하며, 녹음 테이크는 새로고침 시 사라집니다. 녹음까지 영구 보관·공유하려면 <code>내보내기 &gt; 번들 내보내기</code>를 사용하세요.
+              <strong>자동 저장 &amp; 녹음 보관:</strong> 악보는 자동 저장(최근 1곡)되지만, 녹음 테이크는 새로고침 시 사라집니다. 녹음까지 영구 보관·공유하려면 <code>내보내기 &gt; 번들 내보내기(.acsbundle.zip)</code>를 사용하세요.
             </div>
           </div>
 
@@ -2254,32 +2269,32 @@
       const ZONES = {
         header: {
           title: '상단 헤더 막대 (HeaderBar & TransportControls)',
-          desc: '프로젝트 전체 설정과 재생·녹음 제어가 모여 있습니다. 화면이 좁아지면 라벨이 자동으로 줄거나 균형 있게 2~3줄로 나뉩니다.',
+          desc: '프로젝트 전체 설정과 팀 제어, 재생·녹음 제어가 모여 있습니다. 화면이 좁아지면 균형 있게 2~3줄로 나뉩니다.',
           items: [
-            '새로 만들기 / 열기(Ctrl+O: .acs.json, .mid, .musicxml) / 저장(Ctrl+S)',
-            '내보내기(WAV 스템, PDF 인쇄, MIDI/XML, 번들) 및 팀 폴더(Drive 협업)',
+            '새로 만들기 / 열기(Ctrl+O: .acs.json, .mid, .musicxml) / 저장(Ctrl+S) / 내보내기',
+            '팀장 모드일 때: 팀(팀원 배부·연습량·제출 듣기) 및 팀 폴더에 저장 버튼 표시',
             '재생(Enter), 일시정지/이어듣기(Space), 정지, 녹음, 전체/솔로/연습 모드, 메트로놈, 오디오/비디오 녹음 선택',
             '템포(BPM), 박자, 조표, 마디 수(+/-), UI 언어 전환(한국어 / English)',
           ],
         },
         sidebar: {
           title: '좌측 성부 & 믹서 사이드바 (VoiceSidebar & VoiceMixer)',
-          desc: '각 성부 또는 악기 파트를 드래그해 순서를 바꾸고, 성부별 재생 소스와 음향 설정을 다룹니다.',
+          desc: '각 성부 또는 악기 파트를 드래그해 순서를 바꾸고, 멀티 테이크와 음향 설정을 다룹니다.',
           items: [
             'S(솔로) · M(뮤트) · 볼륨 슬라이더 · MIDI 가이드 / 내 녹음(TAKE) 즉시 전환',
-            '녹음 후 나타나는 싱크 오프셋(-500 ~ +500ms, 더블클릭 시 0ms 초기화)',
-            '활성 성부의 음자리표, 권장 음역 설정(범위 이탈 시 빨간 경고 배지), 성부별 가이드 악기(GM 128종) 선택',
+            '녹음이 2개 이상이면 "재생할 녹음" 드롭다운(최대 10개)에서 비교할 테이크를 즉시 선택',
+            '녹음별 싱크 오프셋(-500 ~ +500ms, 더블클릭 시 0ms 초기화) 및 성부별 가이드 악기(GM 128종) 선택',
             '하단 MIDI 가이드 음원 패널: GeneralUser GS 기본 사운드폰트 / 사용자 .sf2/.sf3 / 내장 신스 전환',
           ],
         },
         stage: {
           title: '중앙 무대 & 우측 편곡 도구 (MainStage & ToolsPanel)',
-          desc: '선택한 작업 목적에 맞게 중앙 탭을 전환하고, 우측 서랍에서 편곡·검사·보정 도구를 열어 작업할 수 있습니다.',
+          desc: '선택한 작업 목적에 맞게 중앙 탭을 전환하고, 우측 서랍에서 편곡·검사·채점·보정 도구를 열어 작업할 수 있습니다.',
           items: [
-            '악보 편집: 모든 성부를 한 줄로 이어 그리며 마디 단위로 빠르게 렌더링',
+            '악보 편집: 모든 성부를 한 줄로 이어 그리며, 채점 색 표시를 켜면 마디별 정확도가 색으로 칠해짐',
             '파트 집중: 선택한 성부만 1.3배 크기로 확대해 가창/연주 연습에 활용',
             '합창 그리드: 비디오 테이크를 1~3x3 격자로 동기화 재생 및 타일별 솔로/뮤트',
-            '우측 편곡 도구: MP3 멜로디 / 자동 화음 / 화성 검사 / 녹음 보정 (닫아도 진행 작업 유지)',
+            '우측 편곡 도구: MP3 멜로디 / 자동 화음 / 화성 검사 / 채점 및 보정 (닫아도 진행 작업 유지)',
           ],
         },
         footer: {
@@ -2288,7 +2303,16 @@
           items: [
             '오선 모드: 음표 길이(1~6), 쉼표(R), 임시표(+/-/=), 점(.), 붙임줄(T), 슬러(S), 가사(L)',
             '표현 기호 팝업: 셈여림(pp~ff), 기타 기호(cresc., sf, 악센트), 도돌이표(|: :|, 1·2번, D.S./D.C.), 연주 지시(페르마타, 카에수라, Solo/Tutti, 리허설 마크)',
-            '사물놀이 모드: 악기별 타법 버튼(1~9), 반 칸(/), 강세(▲▼), 음영(-), 대/중/소 배지, 가락·장단 머리 설정, 구음/부호 전환',
+            '사물놀이 모드: 타법 버튼(1~9), 반 칸(/), 강세(▲▼), 음영(-), 대/중/소, 시작 장단 체크, 구음/부호·악기별/장단별 드롭다운',
+          ],
+        },
+        entry: {
+          title: '첫 화면 역할 선택 (EntryScreen) & 휴대폰 가로 재생 (PlayerApp)',
+          desc: '기기 역할에 맞는 전용 화면과 휴대폰 환경에 맞춘 재생 전용 인터페이스를 자동으로 제공합니다.',
+          items: [
+            '첫 화면(역할 없음): 팀장으로 시작(이름+4자리 키, 스크립트 1회 연결), 팀원으로 참여(초대 링크로 이름만 입력), 팀 없이 쓰기',
+            '팀원 연습 화면(MemberApp): 배부된 곡 목록, 오늘/전체 연습 시간 자동 기록, 내 파트 녹음·채점 확인·제출',
+            '휴대폰 가로 재생 화면(PlayerApp): 마디 탭 점프, 좌측 이름칸 S/M, 솔로 시 내 파트만 크게 표시, ‹ N마디부터 ›',
           ],
         },
       };
@@ -3125,10 +3149,33 @@
         loopTimer: null,
         step: 0,
         voices: [
-          { id: 'soprano', name: '소프라노', solo: false, muted: false, vol: 85, source: 'midi', hasTake: true, offsetMs: 0, notes: [76, 74, 72, 74] },
-          { id: 'alto', name: '알토', solo: false, muted: false, vol: 80, source: 'midi', hasTake: true, offsetMs: -25, notes: [72, 71, 67, 71] },
-          { id: 'tenor', name: '테너', solo: false, muted: false, vol: 78, source: 'midi', hasTake: false, offsetMs: 0, notes: [67, 67, 64, 67] },
-          { id: 'bass', name: '베이스', solo: false, muted: false, vol: 82, source: 'midi', hasTake: false, offsetMs: 0, notes: [48, 43, 48, 43] },
+          {
+            id: 'soprano',
+            name: '소프라노',
+            solo: false,
+            muted: false,
+            vol: 85,
+            source: 'recording',
+            activeTakeIdx: 1,
+            takes: [
+              { label: '녹음 1 (14:05, 0:08)', offsetMs: -40, pitchShift: 0 },
+              { label: '민지 제출 (14:22, 0:08)', offsetMs: 15, pitchShift: 0.05 },
+            ],
+            notes: [76, 74, 72, 74],
+          },
+          {
+            id: 'alto',
+            name: '알토',
+            solo: false,
+            muted: false,
+            vol: 80,
+            source: 'midi',
+            activeTakeIdx: 0,
+            takes: [{ label: '녹음 1 (14:12, 0:08)', offsetMs: -25, pitchShift: 0 }],
+            notes: [72, 71, 67, 71],
+          },
+          { id: 'tenor', name: '테너', solo: false, muted: false, vol: 78, source: 'midi', activeTakeIdx: 0, takes: [], notes: [67, 67, 64, 67] },
+          { id: 'bass', name: '베이스', solo: false, muted: false, vol: 82, source: 'midi', activeTakeIdx: 0, takes: [], notes: [48, 43, 48, 43] },
         ],
       };
 
@@ -3145,6 +3192,7 @@
         list.innerHTML = mixerState.voices.map((v) => {
           const aud = isVoiceAudible(v);
           const act = v.id === mixerState.activeId;
+          const curTake = v.takes[v.activeTakeIdx] || null;
           return `
             <div class="mixer-row ${act ? 'active-voice' : ''} ${aud ? 'audible' : ''}" data-mvoice="${v.id}">
               <div class="mixer-top">
@@ -3154,14 +3202,19 @@
                 <input type="range" class="slider" min="0" max="100" value="${v.vol}" data-mvol="${v.id}" aria-label="${v.name} 볼륨" />
                 <div class="src-seg">
                   <button type="button" class="${v.source === 'midi' ? 'on' : ''}" data-msrc="midi" data-mid="${v.id}">MIDI</button>
-                  <button type="button" class="${v.source === 'recording' ? 'on' : ''}" ${!v.hasTake ? 'disabled' : ''} data-msrc="recording" data-mid="${v.id}">TAKE</button>
+                  <button type="button" class="${v.source === 'recording' ? 'on' : ''}" ${!curTake ? 'disabled' : ''} data-msrc="recording" data-mid="${v.id}">TAKE</button>
                 </div>
               </div>
-              ${v.hasTake ? `
+              ${curTake ? `
                 <div class="mixer-sub">
-                  <span>녹음 테이크 보유 · 싱크 오프셋</span>
-                  <input type="range" class="slider" min="-500" max="500" step="10" value="${v.offsetMs}" data-moff="${v.id}" style="max-width:160px;accent-color:var(--emerald);" />
-                  <span style="font-family:var(--font-mono);color:#E2E8F0;">${v.offsetMs > 0 ? '+' : ''}${v.offsetMs} ms</span>
+                  ${v.takes.length > 1
+                    ? `<select class="text-input" data-mtakepick="${v.id}" aria-label="재생할 녹음" style="height:24px;font-size:0.7rem;padding:0 0.35rem;">
+                        ${v.takes.map((tk, idx) => `<option value="${idx}" ${idx === v.activeTakeIdx ? 'selected' : ''}>${tk.label}</option>`).join('')}
+                       </select>`
+                    : `<span>${curTake.label}</span>`}
+                  <span>싱크</span>
+                  <input type="range" class="slider" min="-500" max="500" step="10" value="${curTake.offsetMs}" data-moff="${v.id}" style="max-width:130px;accent-color:var(--emerald);" />
+                  <span style="font-family:var(--font-mono);color:#E2E8F0;">${curTake.offsetMs > 0 ? '+' : ''}${curTake.offsetMs} ms</span>
                 </div>
               ` : `<div class="mixer-sub">녹음 없음 (MIDI 가이드 음원 사용)</div>`}
             </div>
@@ -3206,16 +3259,29 @@
             renderMixer();
           });
         });
+        list.querySelectorAll('[data-mtakepick]').forEach((sel) => {
+          sel.addEventListener('change', () => {
+            const v = mixerState.voices.find((x) => x.id === sel.dataset.mtakepick);
+            v.activeTakeIdx = Number(sel.value);
+            v.source = 'recording';
+            document.getElementById('mixerStatus').textContent =
+              `${v.name}: '${v.takes[v.activeTakeIdx].label}' 테이크로 전환했습니다 (싱크 ${v.takes[v.activeTakeIdx].offsetMs > 0 ? '+' : ''}${v.takes[v.activeTakeIdx].offsetMs} ms).`;
+            markTried(5);
+            renderMixer();
+          });
+        });
         list.querySelectorAll('[data-moff]').forEach((s) => {
           s.addEventListener('input', () => {
             const v = mixerState.voices.find((x) => x.id === s.dataset.moff);
-            v.offsetMs = Number(s.value);
+            const cur = v.takes[v.activeTakeIdx];
+            if (cur) cur.offsetMs = Number(s.value);
             markTried(5);
             renderMixer();
           });
           s.addEventListener('dblclick', () => {
             const v = mixerState.voices.find((x) => x.id === s.dataset.moff);
-            v.offsetMs = 0;
+            const cur = v.takes[v.activeTakeIdx];
+            if (cur) cur.offsetMs = 0;
             markTried(5);
             renderMixer();
           });
@@ -3228,7 +3294,7 @@
           document.querySelectorAll('[data-pmode]').forEach((x) => x.classList.toggle('on', x === b));
           const msgMap = {
             all: '전체 모드: 성부별 S/M 설정에 따라 모든 성부를 재생합니다.',
-            solo: '솔로 모드: 현재 선택한 성부만 단독으로 들려줍니다.',
+            solo: '솔로 모드: 현재 선택한 성부만 단독 재생합니다 (휴대폰 화면에서는 이 파트만 크게 보임).',
             practice: '연습 모드: 선택한 내 성부만 빼고 나머지 반주 성부만 재생합니다.',
           };
           document.getElementById('mixerStatus').textContent = msgMap[mixerState.mode];
@@ -3267,7 +3333,8 @@
           }
           mixerState.voices.forEach((v) => {
             if (!isVoiceAudible(v)) return;
-            const delaySec = v.source === 'recording' ? Math.max(0, v.offsetMs / 1000) : 0;
+            const cur = v.takes[v.activeTakeIdx];
+            const delaySec = v.source === 'recording' && cur ? Math.max(0, cur.offsetMs / 1000) : 0;
             const wave = v.source === 'recording' ? 'sine' : 'triangle';
             const g = (v.vol / 100) * 0.11;
             playTone(v.notes[mixerState.step], now + delaySec, 0.42, g, wave);
@@ -3454,7 +3521,80 @@
       });
       renderCheckIssues();
 
-      // Tab 4: Correction Curve Visualization
+      // Tab 4: Scoring & Correction Visualization
+      const SCORE_DEMOS = {
+        take1: {
+          total: 68,
+          pitch: 62,
+          timing: 75,
+          note: '음표 12개 채점 · 연습할 마디: 2, 4',
+          bars: [0.92, 0.52, 0.88, 0.45],
+        },
+        take2: {
+          total: 91,
+          pitch: 94,
+          timing: 88,
+          note: '음표 12개 채점 · 모든 마디 양호',
+          bars: [0.96, 0.89, 0.94, 0.86],
+        },
+      };
+      let activeScoreTake = 'take1';
+      function renderScoringDemo() {
+        const d = SCORE_DEMOS[activeScoreTake];
+        const tint = document.getElementById('scoreTintCheck').checked;
+        const toneColor = (v) => (v >= 0.85 ? '#10B981' : v >= 0.6 ? '#F59E0B' : '#EF4444');
+        document.getElementById('scoringBreakdown').innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span>소프라노 종합 점수</span>
+            <strong style="font-family:var(--font-mono);color:${toneColor(d.total / 100)};font-size:0.9rem;">${d.total}%</strong>
+          </div>
+          <div style="display:flex;align-items:center;gap:0.5rem;">
+            <span style="width:36px;color:var(--text-muted);">음정</span>
+            <div style="flex:1;height:6px;border-radius:4px;background:#0F172A;overflow:hidden;">
+              <div style="height:100%;width:${d.pitch}%;background:${toneColor(d.pitch / 100)};"></div>
+            </div>
+            <span style="width:36px;text-align:right;font-family:var(--font-mono);">${d.pitch}%</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:0.5rem;">
+            <span style="width:36px;color:var(--text-muted);">박자</span>
+            <div style="flex:1;height:6px;border-radius:4px;background:#0F172A;overflow:hidden;">
+              <div style="height:100%;width:${d.timing}%;background:${toneColor(d.timing / 100)};"></div>
+            </div>
+            <span style="width:36px;text-align:right;font-family:var(--font-mono);">${d.timing}%</span>
+          </div>
+          <div style="font-size:0.72rem;color:var(--text-muted);">${d.note}</div>
+        `;
+        document.getElementById('scoringBarsPreview').innerHTML = d.bars
+          .map((v, i) => {
+            const bg = !tint
+              ? '#FAF9F6'
+              : v >= 0.85
+                ? 'rgba(16,185,129,0.22)'
+                : v >= 0.6
+                  ? 'rgba(245,158,11,0.25)'
+                  : 'rgba(239,68,68,0.25)';
+            const tc = !tint ? '#475569' : toneColor(v);
+            return `<div style="border:1px solid #475569;border-radius:5px;background:${bg};padding:0.25rem;text-align:center;font-size:0.7rem;">
+              <div style="color:${tint ? '#F8FAFC' : '#0F172A'};font-weight:700;">${i + 1}마디</div>
+              <div style="font-family:var(--font-mono);color:${tc};">${Math.round(v * 100)}%</div>
+            </div>`;
+          })
+          .join('');
+      }
+      document.querySelectorAll('[data-score-take]').forEach((b) => {
+        b.addEventListener('click', () => {
+          activeScoreTake = b.dataset.scoreTake;
+          document.querySelectorAll('[data-score-take]').forEach((x) => x.classList.toggle('on', x === b));
+          markTried(6);
+          renderScoringDemo();
+        });
+      });
+      document.getElementById('scoreTintCheck').addEventListener('change', () => {
+        markTried(6);
+        renderScoringDemo();
+      });
+      renderScoringDemo();
+
       function renderCorrectionSvg() {
         const pStrength = Number(document.getElementById('corrPitchRange').value) / 100;
         const tStrength = Number(document.getElementById('corrTimeRange').value) / 100;
@@ -3514,10 +3654,26 @@
         });
       });
 
-      let stemAligned = true;
+      let stemMode = 'mixdown'; // 'mixdown' | 'aligned' | 'raw'
       function renderStems() {
         const el = document.getElementById('stemTimeline');
-        const rows = stemAligned
+        const explain = document.getElementById('stemExplain');
+        if (stemMode === 'mixdown') {
+          el.innerHTML = `
+            <div class="stem-track">
+              <span style="color:#6EE7B7;font-weight:700;">완성본 WAV</span>
+              <div class="stem-lane">
+                <div class="stem-bar1-line" title="1마디 시작 (0초)"></div>
+                <div class="stem-clip trimmed" style="left:20%;width:76%;">소프라노(TAKE 85%) + 알토(TAKE 80%) → 44.1kHz 스테레오 (-1 dBFS)</div>
+              </div>
+            </div>
+            <div style="font-size:0.72rem;color:var(--text-muted);padding-left:86px;">빠진 성부: 테너·베이스 (MIDI 가이드 설정됨 / 녹음 없음)</div>
+          `;
+          explain.textContent = '완성본 받기는 현재 믹서에서 TAKE로 들리는 성부만 보정·볼륨·싱크를 반영해 스테레오 WAV(제목_mix.wav) 하나로 합칩니다.';
+          return;
+        }
+        const aligned = stemMode === 'aligned';
+        const rows = aligned
           ? [
               { name: '소프라노', left: '20%', width: '76%', text: '1마디 이전 1.0초 절삭 → 0초 시작 정렬', cls: 'trimmed' },
               { name: '알토', left: '20%', width: '72%', text: '앞 0.25초 무음 패딩 → 0초 시작 정렬', cls: 'trimmed' },
@@ -3537,15 +3693,52 @@
             </div>
           </div>
         `).join('') + `<div style="font-size:0.7rem;color:var(--amber);text-align:left;padding-left:86px;">▲ 노란 선 = 1마디 시작 (0초 기준선)</div>`;
+        explain.textContent = aligned
+          ? '각 테이크의 레이턴시와 싱크 오프셋을 계산해 1마디 이전은 자르고 늦은 시작은 무음을 채워 DAW에서 바로 맞물립니다.'
+          : '정렬 전 원본 위치: 성부마다 녹음을 시작한 시점과 지연이 달라 DAW에서 따로 맞춰야 합니다.';
       }
-      document.getElementById('stemAlignToggle').addEventListener('click', (e) => {
-        stemAligned = !stemAligned;
-        e.currentTarget.classList.toggle('on', stemAligned);
-        e.currentTarget.textContent = stemAligned ? '1마디(0초) 자동 정렬 보기' : '정렬 전 원본 위치 보기';
+      document.getElementById('stemMixBtn').addEventListener('click', () => {
+        stemMode = 'mixdown';
+        document.getElementById('stemMixBtn').classList.add('on');
+        document.getElementById('stemAlignToggle').classList.remove('on');
+        markTried(7);
+        renderStems();
+      });
+      document.getElementById('stemAlignToggle').addEventListener('click', () => {
+        stemMode = stemMode === 'aligned' ? 'raw' : 'aligned';
+        document.getElementById('stemMixBtn').classList.remove('on');
+        document.getElementById('stemAlignToggle').classList.add('on');
+        document.getElementById('stemAlignToggle').textContent = stemMode === 'aligned' ? '개별 스템 (정렬 전 보기)' : '개별 스템 (1마디 정렬)';
         markTried(7);
         renderStems();
       });
       renderStems();
+
+      const TEAM_ROLE_GUIDES = {
+        leader: `<h3>팀장 협업 흐름 (연결 스크립트 v2 · 1회 설치)</h3>
+          <ol class="step-list">
+            <li><strong>팀 만들기</strong>: 첫 화면에서 <code>팀장으로 시작</code>을 누르고 팀 이름·4자리 숫자 키·Google Drive 팀 폴더 링크를 넣습니다. 제공된 템플릿 스크립트를 <strong>사본 만들기 → 웹 앱 배포(모든 사용자)</strong>한 <code>/exec</code> 주소를 1회 연결합니다.</li>
+            <li><strong>곡 저장 &amp; 배부</strong>: 헤더 <code>팀 폴더에 저장</code>으로 곡을 올리고, <code>팀</code> 패널(최대 약 50명 대응)에서 검색·필터·일괄 선택으로 곡과 파트를 배부한 뒤 <code>초대 링크</code>를 보냅니다.</li>
+            <li><strong>연습 확인 &amp; 제출 듣기</strong>: 팀원별 7일/전체 연습 시간과 제출 여부를 확인하고, <code>듣기</code>를 눌러 해당 파트 멀티 테이크에 팀원 녹음을 불러와 비교합니다.</li>
+          </ol>`,
+        member: `<h3>팀원 협업 흐름 (Google 로그인 불필요)</h3>
+          <ol class="step-list">
+            <li><strong>초대 링크로 참여</strong>: 팀장이 보낸 초대 링크를 열면 내 이름만 적고 바로 팀에 들어갑니다(기기를 바꾸면 팀장에게 '기기 다시 연결' 요청).</li>
+            <li><strong>내 연습곡 &amp; 시간 기록</strong>: <code>내 연습곡</code>에서 배부된 곡과 내 파트를 확인합니다. 곡을 재생하거나 녹음하는 동안 오늘/전체 연습 시간이 자동 기록됩니다(최근 4곡 오프라인 캐시).</li>
+            <li><strong>녹음 · 채점 · 제출</strong>: <code>전체 / 내 파트만 / 내 파트 빼고</code> 모드로 연습하고 녹음하면 즉시 채점 점수(음정·박자)가 표시됩니다. 여러 번 녹음 중 마음에 드는 테이크를 골라 <code>팀장에게 제출</code>합니다.</li>
+          </ol>`,
+      };
+      function renderTeamRole(role) {
+        document.getElementById('teamRoleGuide').innerHTML = TEAM_ROLE_GUIDES[role];
+      }
+      document.querySelectorAll('[data-teamrole]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('[data-teamrole]').forEach((x) => x.classList.toggle('on', x === b));
+          markTried(7);
+          renderTeamRole(b.dataset.teamrole);
+        });
+      });
+      renderTeamRole('leader');
 
       const PRINT_PREVIEWS = {
         choir: `<div style="font-family:serif;text-align:center;font-weight:700;font-size:0.95rem;margin-bottom:6px;">제목 없는 편곡 <span style="float:right;font-size:0.72rem;font-weight:400;">편곡 홍길동</span></div>

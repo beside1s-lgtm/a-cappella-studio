@@ -106,6 +106,25 @@ export function EntryScreen({ invite }: { invite: Invite | null }) {
       <button type="button" onClick={() => team.chooseRole('solo')} className="text-sm text-slate-400 underline-offset-2 hover:text-slate-200 hover:underline">
         {t('Use without a team (scores only)')}
       </button>
+      <div className="mt-2 border-t border-slate-800/80 pt-5">
+        <div className="mb-2.5 text-xs font-medium text-slate-400">{t('Usage guide')}</div>
+        <div className="flex flex-wrap gap-2.5">
+          <a
+            href={`${import.meta.env.BASE_URL}tutorial.html`}
+            className="min-w-[180px] flex-1 break-normal rounded-xl border border-slate-700/80 bg-slate-800/40 px-4 py-3 text-left transition-colors hover:border-blue-500 hover:bg-slate-800/70"
+          >
+            <div className="text-sm font-semibold text-slate-100">{t('Tutorial')}</div>
+            <div className="mt-0.5 text-xs text-slate-400">{t('Interactive guide for every feature')}</div>
+          </a>
+          <a
+            href={`${import.meta.env.BASE_URL}tutorial-simple.html`}
+            className="min-w-[180px] flex-1 break-normal rounded-xl border border-slate-700/80 bg-slate-800/40 px-4 py-3 text-left transition-colors hover:border-blue-500 hover:bg-slate-800/70"
+          >
+            <div className="text-sm font-semibold text-slate-100">{t('Quick tutorial')}</div>
+            <div className="mt-0.5 text-xs text-slate-400">{t('Core workflow at a glance')}</div>
+          </a>
+        </div>
+      </div>
     </Card>
   );
 }
