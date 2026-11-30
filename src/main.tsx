@@ -1,10 +1,11 @@
-import { lazy, StrictMode, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, StrictMode, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useShallow } from 'zustand/react/shallow';
 import './index.css';
 import App from './App';
 import { PlayerApp } from './components/player/PlayerApp';
 import { EntryScreen } from './components/entry/EntryScreen';
+import { IntroVideoOverlay, disableIntroVideoPermanently, enableIntroVideo, isIntroVideoDisabled } from './components/entry/IntroVideoOverlay';
 import { PLAYER_ONLY } from './mobile/playerMode';
 import { engine } from './audio/engine';
 import { setUpInstalledApp } from './pwa';
@@ -28,6 +29,11 @@ function Root() {
     useShallow((s) => ({ role: s.device.role, unlocked: s.unlocked, memberId: s.device.member?.memberId ?? null })),
   );
   const [invite, setInvite] = useState(startInvite);
+  const [introDisabled, setIntroDisabled] = useState(() => isIntroVideoDisabled());
+  const [intro, setIntro] = useState<{ open: boolean; auto: boolean }>(() => ({
+    open: !startInvite && role !== 'member' && !isIntroVideoDisabled(),
+    auto: true,
+  }));
   // An invite link opened while the app is already running (same tab, installed app).
   useEffect(() => {
     const onHash = () => {
@@ -37,6 +43,7 @@ function Root() {
       const d = useTeam.getState().device;
       start.current = { role: d.role, memberId: d.member?.memberId ?? null };
       setInvite(i);
+      setIntro({ open: false, auto: false });
     };
     addEventListener('hashchange', onHash);
     return () => removeEventListener('hashchange', onHash);
@@ -47,15 +54,47 @@ function Root() {
     if (role !== start.current.role || memberId !== start.current.memberId) setInvite(null);
   }, [role, memberId]);
 
-  if (invite || role === null || (role === 'leader' && !unlocked)) return <EntryScreen key={`${role ?? 'none'}-${invite?.joinKey ?? ''}`} invite={invite} />;
-  if (role === 'member')
-    return (
+  let content: ReactNode;
+  if (invite || role === null || (role === 'leader' && !unlocked)) {
+    content = (
+      <EntryScreen
+        key={`${role ?? 'none'}-${invite?.joinKey ?? ''}`}
+        invite={invite}
+        introDisabled={introDisabled}
+        onToggleIntroDisabled={(off) => {
+          if (off) disableIntroVideoPermanently();
+          else enableIntroVideo();
+          setIntroDisabled(off);
+        }}
+        onOpenIntro={() => setIntro({ open: true, auto: false })}
+      />
+    );
+  } else if (role === 'member') {
+    content = (
       <Suspense fallback={<div className="h-full bg-[#0F172A]" />}>
         <MemberApp />
       </Suspense>
     );
-  // Phones: playback-only screen; the editor is for computers and tablets.
-  return PLAYER_ONLY ? <PlayerApp /> : <App />;
+  } else {
+    // Phones: playback-only screen; the editor is for computers and tablets.
+    content = PLAYER_ONLY ? <PlayerApp /> : <App />;
+  }
+
+  return (
+    <>
+      {content}
+      {intro.open && (
+        <IntroVideoOverlay
+          initialMuted={!intro.auto}
+          autoOpen={intro.auto}
+          onClose={(permanentlyDisabled) => {
+            if (permanentlyDisabled) setIntroDisabled(true);
+            setIntro({ open: false, auto: false });
+          }}
+        />
+      )}
+    </>
+  );
 }
 
 createRoot(document.getElementById('root')!).render(

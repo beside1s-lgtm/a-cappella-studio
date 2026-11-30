@@ -628,6 +628,12 @@ export const ko: Record<string, string> = {
   'Making the team': '팀 만드는 중',
   'Make the team': '팀 만들기',
   'Sign in to a team I made': '내가 만든 팀에 들어가기',
+  "The team's invite link": '팀 초대 링크',
+  'Paste the invite link you sent to your members (e.g. from your chat). It tells the app where your team is; your name and key do the rest.': '팀원에게 보낸 초대 링크(카톡 등에 있는 것)를 붙여 넣으세요. 링크가 팀 위치를 알려 주므로 나머지는 팀장 이름과 키만 넣으면 됩니다.',
+  'Team from the invite link': '초대 링크의 팀',
+  'No invite link? Use the connection script address and team folder link': '초대 링크가 없나요? 연결 스크립트 주소와 팀 폴더 링크로 들어가기',
+  'Use the invite link instead': '초대 링크로 들어가기',
+  'I am the team leader: sign in with my name and key': '내가 이 팀의 팀장이에요: 이름과 키로 들어가기',
   'Open the invite link your team leader sent. Or paste it here.': '팀장이 보낸 초대 링크를 여세요. 또는 여기에 붙여 넣으세요.',
   'Invite link': '초대 링크',
   'That is not an invite link of this app.': '이 앱의 초대 링크가 아닙니다.',
@@ -1218,4 +1224,14 @@ export const ko: Record<string, string> = {
   'Pitch {p}, timing {tm}': '음정 {p} · 박자 {tm}',
   'Score {s}': '점수 {s}',
   'This voice has no score notes after the point where the take began': '녹음을 시작한 위치 뒤로 이 성부의 음표가 없습니다',
+
+  /* intro video ----------------------------------------------------- */
+  'School Score Studio Intro': 'School Score Studio 소개 영상',
+  'Intro video': '소개 영상',
+  '10-second overview of School Score Studio': '10초로 보는 School Score Studio 주요 기능',
+  'Sound on': '소리 켜기',
+  'Sound off': '소리 끄기',
+  'Do not show again': '다시 보지 않기',
+  'Get started': '시작하기',
+  'Permanently hide intro video on first visit': '소개 영상 영구 끄기',
 };

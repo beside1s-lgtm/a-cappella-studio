@@ -60,7 +60,7 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
-  if (url.pathname.endsWith('.sf2') || url.pathname.endsWith('.sf3')) return; // engine's own cache
+  if (url.pathname.endsWith('.sf2') || url.pathname.endsWith('.sf3') || url.pathname.endsWith('.mp4') || req.headers.has('range')) return; // engine cache or range media
   if (req.mode === 'navigate') {
     // Newest page when online, the cached one offline. Keep standalone HTML guides separate from app root.
     const key = url.pathname.endsWith('.html') && !url.pathname.endsWith('/index.html') ? url.origin + url.pathname : './';
@@ -81,7 +81,7 @@ self.addEventListener('fetch', (event) => {
       (hit) =>
         hit ||
         fetch(req).then((res) => {
-          if (res.ok && res.type === 'basic') {
+          if (res.status === 200 && res.type === 'basic') {
             const copy = res.clone();
             caches.open(CACHE).then((c) => c.put(req, copy));
           }

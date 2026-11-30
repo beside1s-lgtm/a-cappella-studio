@@ -11,7 +11,7 @@ import { bigBtn, bigInput, bigPrimary, BridgeCheckView, extractBridgeUrl, Script
  * when the app is opened from an invite link.
  */
 
-type Step = 'choose' | 'leaderLogin' | 'leaderNew' | 'leaderExisting' | 'memberPaste' | 'join';
+type Step = 'choose' | 'leaderLogin' | 'leaderNew' | 'leaderExisting' | 'leaderFromInvite' | 'memberPaste' | 'join';
 
 function Card({ children, onBack }: { children: ReactNode; onBack?: () => void }) {
   const t = useT();
@@ -65,7 +65,17 @@ function PinInput({ value, onChange, label = '4-digit key', autoFocus }: { value
   );
 }
 
-export function EntryScreen({ invite }: { invite: Invite | null }) {
+export function EntryScreen({
+  invite,
+  introDisabled = false,
+  onToggleIntroDisabled,
+  onOpenIntro,
+}: {
+  invite: Invite | null;
+  introDisabled?: boolean;
+  onToggleIntroDisabled?: (off: boolean) => void;
+  onOpenIntro?: () => void;
+}) {
   const t = useT();
   const { device, busy, failure } = useTeam(useShallow((s) => ({ device: s.device, busy: s.busy, failure: s.failure })));
   const team = useTeam.getState();
@@ -76,7 +86,8 @@ export function EntryScreen({ invite }: { invite: Invite | null }) {
     setStep(s);
   };
 
-  if (step === 'join' && inv) return <JoinStep invite={inv} onBack={() => (setInv(null), go('choose'))} />;
+  if (step === 'join' && inv) return <JoinStep invite={inv} onBack={() => (setInv(null), go('choose'))} onLeader={() => go('leaderFromInvite')} />;
+  if (step === 'leaderFromInvite' && inv) return <LeaderExisting invite={inv} onBack={() => go('join')} />;
   if (step === 'memberPaste') return <MemberPaste onBack={() => go('choose')} onInvite={(i) => (setInv(i), go('join'))} />;
   if (step === 'leaderLogin' && device.leader) return <LeaderLogin onOther={() => go('choose')} />;
   if (step === 'leaderNew') return <LeaderNew onBack={() => go('choose')} onExisting={() => go('leaderExisting')} />;
@@ -124,6 +135,29 @@ export function EntryScreen({ invite }: { invite: Invite | null }) {
             <div className="mt-0.5 text-xs text-slate-400">{t('Core workflow at a glance')}</div>
           </a>
         </div>
+        {onOpenIntro && (
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-900/60 px-4 py-2.5">
+            <button
+              type="button"
+              onClick={onOpenIntro}
+              className="text-left transition-colors hover:text-sky-300"
+            >
+              <div className="text-sm font-semibold text-slate-100">{t('Intro video')}</div>
+              <div className="text-xs text-slate-400">{t('10-second overview of School Score Studio')}</div>
+            </button>
+            {onToggleIntroDisabled && (
+              <label className="flex cursor-pointer items-center gap-2 whitespace-nowrap text-xs text-slate-400 hover:text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={introDisabled}
+                  onChange={(e) => onToggleIntroDisabled(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-blue-500"
+                />
+                {t('Permanently hide intro video on first visit')}
+              </label>
+            )}
+          </div>
+        )}
       </div>
     </Card>
   );
@@ -285,15 +319,39 @@ function LeaderNew({ onBack, onExisting }: { onBack: () => void; onExisting: () 
   );
 }
 
-function LeaderExisting({ onBack }: { onBack: () => void }) {
+function LeaderExisting({ onBack, invite: invite0 = null }: { onBack: () => void; invite?: Invite | null }) {
   const t = useT();
   const { busy, failure, savedBridge } = useTeam(useShallow((s) => ({ busy: s.busy, failure: s.failure, savedBridge: s.device.bridgeUrl })));
+  // Usual way: the team's invite link already says where the team is, so only name and key are left.
+  const [manual, setManual] = useState(false);
+  const [linkText, setLinkText] = useState('');
+  const [invite, setInvite] = useState<Invite | null>(invite0);
+  const [teamName, setTeamName] = useState<string | null>(null);
   const [bridge, setBridge] = useState(savedBridge);
-  const check = useBridgeCheck(bridge);
+  const check = useBridgeCheck(manual ? bridge : '');
   const [folder, setFolder] = useState('');
   const [name, setName] = useState('');
   const [pin, setPin] = useState('');
-  const ok = bridge && folder && name.trim() && pin.length === 4;
+  useEffect(() => {
+    setTeamName(null);
+    if (!invite) return;
+    let live = true;
+    // Only to show which team this is; an old invite (key renewed) still signs in.
+    void useTeam
+      .getState()
+      .teamInfo(invite)
+      .then((n) => {
+        if (!live) return;
+        setTeamName(n);
+        useTeam.getState().clearFailure();
+      });
+    return () => {
+      live = false;
+    };
+  }, [invite]);
+  const where = manual ? !!bridge && !!folder : !!invite;
+  const ok = where && !!name.trim() && pin.length === 4;
+  const linkBad = !!linkText.trim() && !parseInvite(linkText);
   return (
     <Card onBack={onBack}>
       <div className="text-base font-semibold text-slate-100">{t('Sign in to a team I made')}</div>
@@ -301,13 +359,50 @@ function LeaderExisting({ onBack }: { onBack: () => void }) {
         className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
-          if (ok) void useTeam.getState().connectLeader({ bridgeUrl: bridge, folder, leaderName: name, pin });
+          if (!ok) return;
+          if (manual) void useTeam.getState().connectLeader({ bridgeUrl: bridge, folder, leaderName: name, pin });
+          else if (invite) void useTeam.getState().connectLeader({ bridgeUrl: invite.bridgeUrl, folder: invite.teamId, leaderName: name, pin });
         }}
       >
-        <ConnectionField value={bridge} onChange={setBridge} check={check} />
-        <FolderField value={folder} onChange={setFolder} />
+        {manual ? (
+          <>
+            <ConnectionField value={bridge} onChange={setBridge} check={check} />
+            <FolderField value={folder} onChange={setFolder} />
+          </>
+        ) : invite ? (
+          <div className="flex items-center justify-between gap-3 rounded-md border border-slate-700 bg-slate-800/60 p-3">
+            <div className="min-w-0">
+              <div className="text-xs text-slate-400">{t('Team')}</div>
+              <div className="truncate text-base font-semibold text-slate-100">{teamName || t('Team from the invite link')}</div>
+            </div>
+            {!invite0 && (
+              <button type="button" className="shrink-0 text-xs text-slate-400 hover:text-slate-200" onClick={() => (setInvite(null), setLinkText(''))}>
+                {t('Change')}
+              </button>
+            )}
+          </div>
+        ) : (
+          <Field
+            label="The team's invite link"
+            hint="Paste the invite link you sent to your members (e.g. from your chat). It tells the app where your team is; your name and key do the rest."
+          >
+            <input
+              value={linkText}
+              onChange={(e) => {
+                setLinkText(e.target.value);
+                const i = parseInvite(e.target.value);
+                if (i) setInvite(i);
+              }}
+              className={bigInput}
+              placeholder={t('Invite link')}
+              autoComplete="off"
+              autoFocus
+            />
+          </Field>
+        )}
+        {linkBad && !invite && !manual && <p className="text-xs text-red-300">{t('That is not an invite link of this app.')}</p>}
         <Field label="Leader name">
-          <input value={name} onChange={(e) => setName(e.target.value)} className={bigInput} maxLength={30} autoComplete="off" />
+          <input value={name} onChange={(e) => setName(e.target.value)} className={bigInput} maxLength={30} autoComplete="off" autoFocus={!!invite0} />
         </Field>
         <Field label="4-digit key">
           <PinInput value={pin} onChange={setPin} />
@@ -317,6 +412,15 @@ function LeaderExisting({ onBack }: { onBack: () => void }) {
           {busy ? t('Checking') : t('Sign in')}
         </button>
       </form>
+      {!invite0 && (
+        <button
+          type="button"
+          className="text-xs text-slate-400 underline-offset-2 hover:text-slate-200 hover:underline"
+          onClick={() => (useTeam.getState().clearFailure(), setManual(!manual))}
+        >
+          {manual ? t('Use the invite link instead') : t('No invite link? Use the connection script address and team folder link')}
+        </button>
+      )}
     </Card>
   );
 }
@@ -348,7 +452,7 @@ function MemberPaste({ onBack, onInvite }: { onBack: () => void; onInvite: (i: I
   );
 }
 
-function JoinStep({ invite, onBack }: { invite: Invite; onBack: () => void }) {
+function JoinStep({ invite, onBack, onLeader }: { invite: Invite; onBack: () => void; onLeader: () => void }) {
   const t = useT();
   const { busy, failure, current } = useTeam(useShallow((s) => ({ busy: s.busy, failure: s.failure, current: s.device.member })));
   const [teamName, setTeamName] = useState<string | null>(null);
@@ -401,6 +505,11 @@ function JoinStep({ invite, onBack }: { invite: Invite; onBack: () => void }) {
             {busy ? t('Joining') : t('Join the team')}
           </button>
         </form>
+      )}
+      {checked && (
+        <button type="button" onClick={onLeader} className="block text-sm text-slate-400 hover:text-slate-200">
+          {t('I am the team leader: sign in with my name and key')}
+        </button>
       )}
     </Card>
   );
