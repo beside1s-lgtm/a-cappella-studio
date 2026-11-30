@@ -121,10 +121,10 @@ export function StrokePopup({ x, y, onClose }: { x: number; y: number; onClose: 
         <button type="button" onClick={toggleHalf} className={`${base} h-7 ${ui.halfMode ? on : off}`} title={t('Half-cell input (/)')}>
           {t('Half cell')}
         </button>
-        <button type="button" onClick={() => toggleAccent('up')} className={`${base} h-7 ${st.accent === 'up' ? on : off}`} title={t('Up triangle mark (Up arrow)')}>
+        <button type="button" onClick={() => toggleAccent('up')} className={`${base} h-7 ${st.accent === 'up' ? on : off}`} title={t('Up triangle mark ([)')}>
           {'▲'}
         </button>
-        <button type="button" onClick={() => toggleAccent('down')} className={`${base} h-7 ${st.accent === 'down' ? on : off}`} title={t('Down triangle mark (Down arrow)')}>
+        <button type="button" onClick={() => toggleAccent('down')} className={`${base} h-7 ${st.accent === 'down' ? on : off}`} title={t('Down triangle mark (])')}>
           {'▼'}
         </button>
         <button type="button" onClick={() => shadeCell()} className={`${base} h-7 ${st.shade ? on : off}`} title={t('Shade the cell, gungchae part (-)')}>

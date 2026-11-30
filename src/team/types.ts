@@ -35,7 +35,25 @@ export interface TeamMember {
 export interface PracticeSong {
   d: Record<string, number>;
   last: string;
+  /** Practice runs (a play or recording of 10 s or more) per day; absent from older scripts. */
+  n?: Record<string, number>;
 }
+
+/** Test results of one member on one song and part. Scores are 0..100. */
+export interface TestRecord {
+  /** Number of tests taken. */
+  n: number;
+  best: number;
+  bestAt: string;
+  /** Most recent test. */
+  last: number;
+  at: string;
+  pitch?: number | null;
+  timing?: number;
+}
+
+/** songId -> trackId -> test results */
+export type MemberTests = Record<string, Record<string, TestRecord>>;
 
 export interface SubmissionLite {
   trackId: string;
@@ -62,6 +80,8 @@ export interface Roster {
   practice: Record<string, Record<string, PracticeSong>>;
   /** songId -> memberId -> latest submission */
   submissions: Record<string, Record<string, SubmissionLite>>;
+  /** memberId -> test results; absent when the team's script predates tests. */
+  tests?: Record<string, MemberTests>;
 }
 
 /** The leader's team as this device remembers it. */
@@ -115,4 +135,8 @@ export function recentSeconds(p: PracticeSong | undefined, days: number): number
 
 export function totalSeconds(p: PracticeSong | undefined): number {
   return p ? Object.values(p.d).reduce((a, b) => a + b, 0) : 0;
+}
+
+export function totalRuns(p: PracticeSong | undefined): number {
+  return p?.n ? Object.values(p.n).reduce((a, b) => a + b, 0) : 0;
 }

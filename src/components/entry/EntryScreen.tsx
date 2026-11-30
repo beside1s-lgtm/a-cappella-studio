@@ -89,7 +89,8 @@ export function EntryScreen({
   if (step === 'join' && inv) return <JoinStep invite={inv} onBack={() => (setInv(null), go('choose'))} onLeader={() => go('leaderFromInvite')} />;
   if (step === 'leaderFromInvite' && inv) return <LeaderExisting invite={inv} onBack={() => go('join')} />;
   if (step === 'memberPaste') return <MemberPaste onBack={() => go('choose')} onInvite={(i) => (setInv(i), go('join'))} />;
-  if (step === 'leaderLogin' && device.leader) return <LeaderLogin onOther={() => go('choose')} />;
+  if (step === 'leaderLogin' && device.leader)
+    return <LeaderLogin onOther={() => go('choose')} onOtherLeader={() => go('leaderExisting')} onNewLeader={() => go('leaderNew')} />;
   if (step === 'leaderNew') return <LeaderNew onBack={() => go('choose')} onExisting={() => go('leaderExisting')} />;
   if (step === 'leaderExisting') return <LeaderExisting onBack={() => go('choose')} />;
 
@@ -163,7 +164,39 @@ export function EntryScreen({
   );
 }
 
-function LeaderLogin({ onOther }: { onOther: () => void }) {
+/** An invite link opened on a device signed in to another team: sign out first, or stay. */
+export function SwitchTeamNotice({ teamName, onStay, onSignOut }: { teamName: string; onStay: () => void; onSignOut: () => void }) {
+  const t = useT();
+  return (
+    <Card>
+      <div className="space-y-4">
+        <div className="space-y-1">
+          <div className="text-xs text-slate-400">{t('Signed in to')}</div>
+          <div className="text-xl font-semibold text-slate-100">{teamName || t('Team')}</div>
+        </div>
+        <p className="break-normal text-sm leading-relaxed text-slate-300">
+          {t('This device is signed in to another team. To open this invite, sign out of {team} first.', { team: teamName || t('Team') })}
+        </p>
+        <button type="button" className={`${bigPrimary} w-full`} onClick={onStay}>
+          {t('Continue with {team}', { team: teamName || t('Team') })}
+        </button>
+        <button type="button" className={`${bigBtn} w-full`} onClick={onSignOut}>
+          {t('Sign out and open the invite')}
+        </button>
+      </div>
+    </Card>
+  );
+}
+
+function LeaderLogin({
+  onOther,
+  onOtherLeader,
+  onNewLeader,
+}: {
+  onOther: () => void;
+  onOtherLeader: () => void;
+  onNewLeader: () => void;
+}) {
   const t = useT();
   const { leader, busy, failure } = useTeam(useShallow((s) => ({ leader: s.device.leader!, busy: s.busy, failure: s.failure })));
   const [name, setName] = useState(leader.leaderName);
@@ -198,7 +231,13 @@ function LeaderLogin({ onOther }: { onOther: () => void }) {
         </button>
       </form>
       <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-        <button type="button" onClick={onOther} className="text-slate-400 hover:text-slate-200">
+        <button type="button" onClick={onOtherLeader} className="break-normal text-slate-400 hover:text-slate-200">
+          {t('Sign in to another team')}
+        </button>
+        <button type="button" onClick={onNewLeader} className="break-normal text-slate-400 hover:text-slate-200">
+          {t('New team')}
+        </button>
+        <button type="button" onClick={onOther} className="break-normal text-slate-400 hover:text-slate-200">
           {t('Another team or role')}
         </button>
       </div>

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import type { TakeScore } from '../../types/dsp';
 import { ScoreBadge } from '../tools/ScoringTool';
 import { useShallow } from 'zustand/react/shallow';
 import { useEditor } from '../../store/projectStore';
@@ -7,8 +8,9 @@ import { engine } from '../../audio/engine';
 import type { PlaybackMode } from '../../types/playback';
 import { useT } from '../../i18n';
 import { useTeam } from '../../team/teamStore';
-import { startPracticeClock } from '../../team/practice';
-import { recentSeconds, totalSeconds, type MemberSong } from '../../team/types';
+import { flushPractice, recordTest, startPracticeClock } from '../../team/practice';
+import { recentSeconds, totalRuns, totalSeconds, type MemberSong } from '../../team/types';
+import { PartTest } from './PartTest';
 import { FittedScore, StartBar, StatusToast } from '../player/PlayerApp';
 import { SamulScoreView } from '../samulnori/SamulScoreView';
 import { TakePicker } from '../layout/VoiceMixer';
@@ -37,6 +39,7 @@ export function MemberApp() {
   const { me, member, busy, failure, openSongId } = useTeam(
     useShallow((s) => ({ me: s.me, member: s.device.member, busy: s.busy, failure: s.failure, openSongId: s.openSongId })),
   );
+  const [confirmOut, setConfirmOut] = useState(false);
   useEffect(() => {
     useMixer.getState().setRecordKind('audio');
     void useTeam.getState().loadMe();
@@ -45,10 +48,17 @@ export function MemberApp() {
   const song = me?.songs.find((s) => s.id === openSongId) ?? null;
   if (song) return <PracticeView song={song} />;
 
+  const signOut = () => {
+    setConfirmOut(false);
+    engine.halt();
+    void flushPractice();
+    useTeam.getState().leaveMemberTeam();
+  };
+
   return (
     <div className="flex h-full flex-col bg-[#0F172A]" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
-      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-slate-800 px-4">
-        <img src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="SSS" className="h-8 w-8 rounded-lg" draggable={false} />
+      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-slate-800 px-4">
+        <img src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="SSS" className="h-8 w-8 shrink-0 rounded-lg" draggable={false} />
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold text-slate-100">{me?.teamName || member?.teamName}</div>
           <div className="truncate text-xs text-slate-400">{me?.name || member?.name}</div>
@@ -57,9 +67,17 @@ export function MemberApp() {
           type="button"
           onClick={() => void useTeam.getState().loadMe()}
           disabled={busy !== null}
-          className="h-9 rounded-lg border border-slate-700 bg-slate-900 px-3 text-sm text-slate-200 active:bg-slate-700 disabled:opacity-40"
+          className="h-9 shrink-0 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-900 px-2.5 text-xs text-slate-200 active:bg-slate-700 disabled:opacity-40 sm:px-3 sm:text-sm"
         >
           {busy === 'me' ? t('Checking') : t('Refresh')}
+        </button>
+        <button
+          type="button"
+          onClick={() => setConfirmOut(true)}
+          disabled={busy !== null}
+          className="h-9 shrink-0 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-900 px-2.5 text-xs text-slate-300 active:bg-slate-700 disabled:opacity-40 sm:px-3 sm:text-sm"
+        >
+          {t('Sign out')}
         </button>
       </header>
       <main className="min-h-0 flex-1 overflow-y-auto px-4 py-4" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
@@ -88,6 +106,35 @@ export function MemberApp() {
         </div>
       </main>
       <StatusToast />
+      {confirmOut && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center"
+          onClick={() => setConfirmOut(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={t('Sign out')}
+            className="w-full max-w-sm space-y-3 rounded-xl border border-slate-700 bg-slate-900 p-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <p className="text-sm font-medium text-slate-100">
+              {t('Sign out of {team}?', { team: me?.teamName || member?.teamName || t('Team') })}
+            </p>
+            <p className="break-normal text-xs leading-relaxed text-slate-400">
+              {t('To join another team, open its invite link. To join this team again with the same name, ask your team leader to reconnect your device.')}
+            </p>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setConfirmOut(false)} className="h-9 rounded-lg border border-slate-700 px-3 text-sm text-slate-300">
+                {t('Cancel')}
+              </button>
+              <button type="button" onClick={signOut} className="h-9 rounded-lg bg-red-600 px-4 text-sm font-semibold text-white">
+                {t('Sign out')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -95,6 +142,7 @@ export function MemberApp() {
 function SongCard({ song }: { song: MemberSong }) {
   const t = useT();
   const practice = useTeam((s) => s.me?.practice[song.id]);
+  const test = useTeam((s) => s.me?.tests[song.id]?.[song.trackId]);
   const busy = useTeam((s) => s.busy !== null);
   const part = song.parts.find((p) => p.trackId === song.trackId)?.name ?? '';
   return (
@@ -120,7 +168,9 @@ function SongCard({ song }: { song: MemberSong }) {
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-400">
         <span>{t('Today {time}', { time: minutesText(recentSeconds(practice, 1), t) })}</span>
         <span>{t('Total {time}', { time: minutesText(totalSeconds(practice), t) })}</span>
+        {totalRuns(practice) > 0 && <span>{t('{n} practices', { n: totalRuns(practice) })}</span>}
         {practice?.last && <span>{t('Last practice {date}', { date: dateText(practice.last) })}</span>}
+        {test && <span className="text-violet-300">{t('Test best {best}, last {last}', { best: test.best, last: test.last })}</span>}
       </div>
     </button>
   );
@@ -144,19 +194,37 @@ function PracticeView({ song }: { song: MemberSong }) {
   );
   const { busy, progress, failure } = useTeam(useShallow((s) => ({ busy: s.busy, progress: s.progress, failure: s.failure })));
   const practice = useTeam((s) => s.me?.practice[song.id]);
+  const tests = useTeam((s) => s.me?.tests[song.id]);
+  const onTestResult = useCallback(
+    (track: string, r: TakeScore) =>
+      recordTest({
+        song: song.id,
+        track,
+        score: Math.round(r.totalPct),
+        pitch: r.pitchPct === null ? null : Math.round(r.pitchPct),
+        timing: Math.round(r.timingPct),
+      }),
+    [song.id],
+  );
   const [confirm, setConfirm] = useState(false);
+  const [testTrack, setTestTrack] = useState(song.trackId);
   const m = useMixer.getState();
   const stopped = transport === 'stopped';
   const recordingLike = transport === 'countIn' || transport === 'recording';
   const part = song.parts.find((p) => p.trackId === song.trackId)?.name ?? '';
-  const onlyTrackId = mode === 'solo' ? song.trackId : undefined;
+  const onlyTrackId = mode === 'solo' ? testTrack : undefined;
   useEffect(() => () => engine.halt(), []);
 
   const back = () => {
     engine.halt();
     void useTeam.getState().memberOpenSong(null);
   };
+  const pickPart = (trackId: string) => {
+    setTestTrack(trackId);
+    useEditor.getState().setActiveTrack(trackId);
+  };
   const record = () => {
+    setTestTrack(song.trackId);
     useEditor.getState().setActiveTrack(song.trackId);
     void engine.record(song.trackId, useEditor.getState().cursor.measureIndex);
   };
@@ -228,6 +296,15 @@ function PracticeView({ song }: { song: MemberSong }) {
             <MetronomeIcon size={18} />
           </button>
           <StartBar bar={bar} bars={bars} />
+          <PartTest
+            parts={song.parts}
+            mine={song.trackId}
+            track={testTrack}
+            onTrack={pickPart}
+            records={tests}
+            onResult={onTestResult}
+            shared
+          />
         </div>
       </header>
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-800 bg-slate-900/50 px-2 py-1.5">

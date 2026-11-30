@@ -3,7 +3,7 @@ import { useEditor } from '../store/projectStore';
 import { DURATION_KEYS } from '../lib/music';
 import { openProjectFile, saveProjectFile } from '../store/fileActions';
 import { restartPlayback, togglePause } from '../components/layout/TransportControls';
-import { handleSamulKey } from '../samulnori/keys';
+import { clearSamulHeldKeys, handleSamulKey, handleSamulKeyUp } from '../samulnori/keys';
 
 /**
  * Global NWC-style keyboard input. It never subscribes to the store, so key
@@ -155,7 +155,14 @@ export function KeyboardController() {
       if (handled) e.preventDefault();
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    // Samulnori writes once per key press (see samulnori/keys.ts); keyup ends the press.
+    window.addEventListener('keyup', handleSamulKeyUp);
+    window.addEventListener('blur', clearSamulHeldKeys);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', handleSamulKeyUp);
+      window.removeEventListener('blur', clearSamulHeldKeys);
+    };
   }, []);
 
   return null;

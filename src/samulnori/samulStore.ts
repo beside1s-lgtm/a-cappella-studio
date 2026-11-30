@@ -1,4 +1,4 @@
-import { create } from 'zustand';
+import { create, type StoreApi } from 'zustand';
 import type { Measure, SamulDynamic, SamulSection, ScoreProject } from '../types/score';
 import { useEditor } from '../store/projectStore';
 import {
@@ -66,40 +66,55 @@ function savedNotation(): SamulNotation {
   }
 }
 
-export const useSamul = create<SamulUi>()((set, get) => ({
-  cell: 0,
-  part: 0,
-  halfMode: false,
-  order: savedOrder(),
-  notation: savedNotation(),
-  lyricMode: false,
-  setLyricMode: (on) => set({ lyricMode: on }),
-  setNotation: (notation) => {
-    try {
-      window.localStorage.setItem(NOTATION_KEY, notation);
-    } catch {
-      // per-viewer convenience only
-    }
-    set({ notation });
-  },
-  setOrder: (order) => {
-    try {
-      window.localStorage.setItem(ORDER_KEY, order);
-    } catch {
-      // per-viewer convenience only
-    }
-    set({ order });
-  },
-  toggleHalfMode: () => {
-    const half = !get().halfMode;
-    set({ halfMode: half, part: half ? 1 : 0 });
-  },
-  place: (trackId, measureIndex, cell, part) => {
-    const ed = useEditor.getState();
-    if (trackId !== ed.activeTrackId || measureIndex !== ed.cursor.measureIndex) ed.setCursor(trackId, measureIndex, 0);
-    set({ cell, part });
-  },
-}));
+/**
+ * Dev server only: the cursor store is kept in the hot-update data, so every
+ * copy of this module shares one store. When this file changes while the app
+ * is open, Vite can leave some importers on the old copy (even after a page
+ * reload); with two stores the blue cursor box (score view) and the cell that
+ * keys and the stroke picker write to drift apart. The built app has one copy.
+ */
+const makeSamul = () => create<SamulUi>()(samulState);
+const shared = import.meta.hot?.data as { useSamul?: ReturnType<typeof makeSamul> } | undefined;
+
+export const useSamul = shared?.useSamul ?? makeSamul();
+if (shared) shared.useSamul = useSamul;
+
+function samulState(set: StoreApi<SamulUi>['setState'], get: StoreApi<SamulUi>['getState']): SamulUi {
+  return {
+    cell: 0,
+    part: 0,
+    halfMode: false,
+    order: savedOrder(),
+    notation: savedNotation(),
+    lyricMode: false,
+    setLyricMode: (on) => set({ lyricMode: on }),
+    setNotation: (notation) => {
+      try {
+        window.localStorage.setItem(NOTATION_KEY, notation);
+      } catch {
+        // per-viewer convenience only
+      }
+      set({ notation });
+    },
+    setOrder: (order) => {
+      try {
+        window.localStorage.setItem(ORDER_KEY, order);
+      } catch {
+        // per-viewer convenience only
+      }
+      set({ order });
+    },
+    toggleHalfMode: () => {
+      const half = !get().halfMode;
+      set({ halfMode: half, part: half ? 1 : 0 });
+    },
+    place: (trackId, measureIndex, cell, part) => {
+      const ed = useEditor.getState();
+      if (trackId !== ed.activeTrackId || measureIndex !== ed.cursor.measureIndex) ed.setCursor(trackId, measureIndex, 0);
+      set({ cell, part });
+    },
+  };
+}
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */

@@ -4,7 +4,7 @@ import { useEditor } from '../../store/projectStore';
 import { useT } from '../../i18n';
 import { useTeam } from '../../team/teamStore';
 import { inviteLink } from '../../team/links';
-import { recentSeconds, totalSeconds, type PracticeSong, type Roster, type TeamMember } from '../../team/types';
+import { recentSeconds, totalRuns, totalSeconds, type MemberTests, type PracticeSong, type Roster, type TeamMember, type TestRecord } from '../../team/types';
 import { CloseIcon } from '../icons';
 import { btnCls, inputCls, primaryCls } from '../tools/ui';
 import { CopyButton, dateText, minutesText, ScriptSteps, TeamAlert, timeText } from './teamUi';
@@ -16,7 +16,7 @@ import { CopyButton, dateText, minutesText, ScriptSteps, TeamAlert, timeText } f
  */
 
 type Tab = 'members' | 'songs' | 'settings';
-type Sort = 'name' | 'week' | 'last';
+type Sort = 'name' | 'week' | 'last' | 'runs' | 'test';
 
 export function LeaderPanel({ onClose, initialTab = 'members' }: { onClose: () => void; initialTab?: Tab }) {
   const t = useT();
@@ -97,6 +97,8 @@ export function LeaderPanel({ onClose, initialTab = 'members' }: { onClose: () =
   );
 }
 
+const scoreTone = (v: number) => (v >= 85 ? 'text-emerald-300' : v >= 60 ? 'text-amber-300' : 'text-red-300');
+
 function sumPractice(p: Record<string, PracticeSong> | undefined, songId: string, f: (x: PracticeSong | undefined) => number): number {
   if (!p) return 0;
   if (songId) return f(p[songId]);
@@ -107,6 +109,31 @@ function lastPractice(p: Record<string, PracticeSong> | undefined, songId: strin
   if (!p) return '';
   if (songId) return p[songId]?.last ?? '';
   return Object.values(p).reduce((a, x) => (x.last > a ? x.last : a), '');
+}
+
+interface TestPick {
+  songId: string;
+  trackId: string;
+  rec: TestRecord;
+}
+
+/**
+ * The test result to show for a member: within one song, the assigned part
+ * (or else the most recent test of that song); across songs, the most recent test.
+ */
+function pickTest(tests: MemberTests | undefined, songId: string, assigned: Record<string, string> | undefined): TestPick | null {
+  if (!tests) return null;
+  const all: TestPick[] = [];
+  for (const [sid, byTrack] of Object.entries(tests)) {
+    if (songId && sid !== songId) continue;
+    for (const [trackId, rec] of Object.entries(byTrack)) all.push({ songId: sid, trackId, rec });
+  }
+  if (!all.length) return null;
+  if (songId) {
+    const mine = all.find((x) => x.trackId === assigned?.[songId]);
+    if (mine) return mine;
+  }
+  return all.reduce((a, x) => (x.rec.at > a.rec.at ? x : a));
 }
 
 function MembersTab({ roster, onClose }: { roster: Roster; onClose: () => void }) {
@@ -132,8 +159,18 @@ function MembersTab({ roster, onClose }: { roster: Roster; onClose: () => void }
     }
     const week = (m: TeamMember) => sumPractice(roster.practice[m.id], songId, (x) => recentSeconds(x, 7));
     const last = (m: TeamMember) => lastPractice(roster.practice[m.id], songId);
+    const runs = (m: TeamMember) => sumPractice(roster.practice[m.id], songId, totalRuns);
+    const test = (m: TeamMember) => pickTest(roster.tests?.[m.id], songId, roster.assign[m.id])?.rec.best ?? -1;
     return [...list].sort((a, b) =>
-      sort === 'week' ? week(b) - week(a) : sort === 'last' ? last(b).localeCompare(last(a)) : a.name.localeCompare(b.name, 'ko', { numeric: true }),
+      sort === 'week'
+        ? week(b) - week(a)
+        : sort === 'last'
+          ? last(b).localeCompare(last(a))
+          : sort === 'runs'
+            ? runs(b) - runs(a)
+            : sort === 'test'
+              ? test(b) - test(a)
+              : a.name.localeCompare(b.name, 'ko', { numeric: true }),
     );
   }, [roster, query, songId, partFilter, sort]);
 
@@ -191,6 +228,8 @@ function MembersTab({ roster, onClose }: { roster: Roster; onClose: () => void }
             <option value="name">{t('Name')}</option>
             <option value="week">{t('Practice (7 days)')}</option>
             <option value="last">{t('Last practice')}</option>
+            <option value="runs">{t('Practice count')}</option>
+            <option value="test">{t('Best test score')}</option>
           </select>
         </label>
         <span className="ml-auto text-xs text-slate-500">{t('{n} shown', { n: rows.length })}</span>
@@ -223,7 +262,7 @@ function MembersTab({ roster, onClose }: { roster: Roster; onClose: () => void }
       </div>
 
       <div className="overflow-x-auto rounded-lg border border-slate-800">
-        <table className="w-full min-w-[640px] text-left text-xs">
+        <table className="w-full min-w-[760px] text-left text-xs">
           <thead className="bg-slate-800/60 text-[11px] text-slate-400">
             <tr>
               <th className="w-8 px-2 py-2">
@@ -238,7 +277,9 @@ function MembersTab({ roster, onClose }: { roster: Roster; onClose: () => void }
               <th className="px-2 py-2">{song ? t('Part') : t('Songs and parts')}</th>
               <th className="px-2 py-2 text-right">{t('7 days')}</th>
               <th className="px-2 py-2 text-right">{t('Total')}</th>
+              <th className="px-2 py-2 text-right">{t('Practices')}</th>
               <th className="px-2 py-2">{t('Last practice')}</th>
+              <th className="px-2 py-2">{t('Test score')}</th>
               <th className="px-2 py-2">{t('Recording')}</th>
               <th className="w-8 px-2 py-2" />
             </tr>
@@ -250,6 +291,8 @@ function MembersTab({ roster, onClose }: { roster: Roster; onClose: () => void }
               const sub = song ? roster.submissions[song.id]?.[m.id] : null;
               const subCount = Object.keys(mine).filter((sid) => roster.submissions[sid]?.[m.id]).length;
               const last = lastPractice(p, songId);
+              const runs = sumPractice(p, songId, totalRuns);
+              const test = pickTest(roster.tests?.[m.id], songId, mine);
               return (
                 <tr key={m.id} className={`border-t border-slate-800 ${picked.has(m.id) ? 'bg-blue-950/30' : ''}`}>
                   <td className="px-2 py-1.5">
@@ -278,7 +321,30 @@ function MembersTab({ roster, onClose }: { roster: Roster; onClose: () => void }
                   </td>
                   <td className="px-2 py-1.5 text-right font-mono text-slate-200">{minutesText(sumPractice(p, songId, (x) => recentSeconds(x, 7)), t)}</td>
                   <td className="px-2 py-1.5 text-right font-mono text-slate-400">{minutesText(sumPractice(p, songId, totalSeconds), t)}</td>
+                  <td className="px-2 py-1.5 text-right font-mono text-slate-200">{runs ? t('{n} times', { n: runs }) : '-'}</td>
                   <td className="px-2 py-1.5 text-slate-400">{last ? dateText(last) : '-'}</td>
+                  <td className="px-2 py-1.5">
+                    {test ? (
+                      <div
+                        title={t('Last {last} ({date}), best {best}, {n} tests', {
+                          last: test.rec.last,
+                          date: timeText(test.rec.at),
+                          best: test.rec.best,
+                          n: test.rec.n,
+                        })}
+                      >
+                        <span className={`font-mono font-semibold ${scoreTone(test.rec.last)}`}>{test.rec.last}</span>
+                        <span className="text-slate-500"> / </span>
+                        <span className={`font-mono ${scoreTone(test.rec.best)}`}>{t('best {best}', { best: test.rec.best })}</span>
+                        <div className="truncate text-[10px] text-slate-500">
+                          {!songId && `${roster.songs.find((s) => s.id === test.songId)?.title ?? '?'} · `}
+                          {partName(test.songId, test.trackId)} · {t('{n} tests', { n: test.rec.n })}
+                        </div>
+                      </div>
+                    ) : (
+                      <span className="text-slate-600">-</span>
+                    )}
+                  </td>
                   <td className="px-2 py-1.5">
                     {song ? (
                       sub ? (
@@ -315,6 +381,14 @@ function MembersTab({ roster, onClose }: { roster: Roster; onClose: () => void }
       <p className="text-[11px] text-slate-500">
         {t('Practice counts while a member plays or records the song. Recordings: press Listen to open the song with that recording in its part.')}
       </p>
+      <p className="text-[11px] text-slate-500">
+        {t('Practices: plays or recordings of 10 seconds or more. Test score: the latest and best grade (0-100) members got with the Test button, for the part shown.')}
+      </p>
+      {!roster.tests && (
+        <p className="text-[11px] text-amber-300">
+          {t('Test scores and practice counts need the new connection script. Copy the script again in Settings and deploy a new version.')}
+        </p>
+      )}
     </div>
   );
 }
@@ -574,7 +648,7 @@ function SettingsTab({ roster }: { roster: Roster | null }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className={btnCls} onClick={() => s.lockLeader()}>
+        <button type="button" className={btnCls} onClick={() => s.signOutLeader()}>
           {t('Sign out')}
         </button>
         {forget ? (

@@ -3,6 +3,8 @@ import { StrokePopup } from './StrokePopup';
 import { keepLyricBox, LyricInput } from './LyricInput';
 import { useMixer } from '../../store/mixerStore';
 import { engine } from '../../audio/engine';
+import { getAudioContext } from '../../audio/context';
+import { warmSamulSounds } from '../../audio/samulVoice';
 import { CELL } from '../../samulnori/grid';
 import { useEditor } from '../../store/projectStore';
 import { useSamul } from '../../samulnori/samulStore';
@@ -162,6 +164,8 @@ export const SamulScoreView = memo(function SamulScoreView({ onlyTrackId, readOn
   const cell = useSamul((s) => s.cell);
   const part = useSamul((s) => s.part);
   const cursorRef = useRef<HTMLDivElement>(null);
+  // Build the instrument sounds ahead of the first play.
+  useEffect(() => warmSamulSounds(getAudioContext().sampleRate), []);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [picker, setPicker] = useState(false);
   // A second click on the same cell closes the picker; a click on another cell moves it there.

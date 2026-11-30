@@ -13,12 +13,15 @@ import { PrintScorePanel } from './PrintScorePanel';
 
 type Busy = { label: string; value: number } | null;
 
+/** Section the dialog scrolls to and highlights when opened from the File menu. */
+export type ExportFocus = 'wav' | 'pdf' | 'score' | 'bundle';
+
 /**
  * Export and Share: WAV stems for DAWs, MIDI / MusicXML interchange and
  * project bundles for team members. Heavy work runs in the export modules
  * (worker encoding, sequential per voice); this component only shows state.
  */
-export function ExportDialog({ onClose }: { onClose: () => void }) {
+export function ExportDialog({ onClose, focus }: { onClose: () => void; focus?: ExportFocus }) {
   const tracks = useEditor((s) => s.project.tracks);
   const samul = useEditor((s) => s.project.mode === 'samulnori');
   const recordings = useMixer((s) => s.recordings);
@@ -33,7 +36,14 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     panelRef.current?.focus();
-  }, []);
+    if (!focus) return;
+    const el = panelRef.current?.querySelector<HTMLElement>(`[data-export-sec="${focus}"]`);
+    if (!el) return;
+    el.scrollIntoView({ block: 'start' });
+    el.classList.add('export-sec-focus');
+    const id = window.setTimeout(() => el.classList.remove('export-sec-focus'), 1600);
+    return () => window.clearTimeout(id);
+  }, [focus]);
 
   const withTakes = tracks.filter((tr) => recordings[tr.id]);
   const progress = (label: string, value: number) => setBusy({ label, value });
@@ -85,6 +95,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+          <div data-export-sec="wav" className="space-y-3 rounded-lg transition-shadow">
           <Section title="Finished song (all recordings in one file)">
             <Note>
               {t(
@@ -198,11 +209,15 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
               {t('Download all as ZIP')}
             </button>
           </Section>
+          </div>
 
+          <div data-export-sec="pdf" className="rounded-lg transition-shadow">
           <Section title="Printed score (PDF)">
             <PrintScorePanel disabled={disabled} run={run} />
           </Section>
+          </div>
 
+          <div data-export-sec="score" className="rounded-lg transition-shadow">
           <Section title="Score files">
             <div className="flex flex-wrap items-center gap-2">
               <button type="button" className={btnCls} disabled={disabled} onClick={() => run(async () => (downloadMidi(), [t('Saved MIDI file')]))}>
@@ -272,7 +287,9 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
               </div>
             )}
           </Section>
+          </div>
 
+          <div data-export-sec="bundle" className="rounded-lg transition-shadow">
           <Section title="Project bundle for team members">
             <Note>
               {t(
@@ -341,6 +358,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
               </div>
             )}
           </Section>
+          </div>
         </div>
 
         <div className="shrink-0 space-y-1 border-t border-slate-800 px-4 py-3">

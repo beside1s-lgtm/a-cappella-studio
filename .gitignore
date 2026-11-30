@@ -8,3 +8,4 @@ _print-test/
 .env
 .env.*
 *.log
+_sound-test/

@@ -23,16 +23,42 @@ import {
  *   1 ... 9              stroke of the instrument, in palette order; Shift+number: grace stroke before it
  *   0                    leave the cell empty and move on
  *   /                    half-cell mode on / off
- *   Up / Down            accent up / down on the stroke
+ *   [ / ]                up / down triangle on the stroke
  *   -                    shade the cell (gungchae)
  *   Left / Right         previous / next cell (half cell in half mode); Ctrl: row
- *   Alt+Up / Alt+Down    previous / next instrument (also PageUp / PageDown); Ctrl+Up / Ctrl+Down: row
+ *   Up / Down            previous / next instrument (also Alt+Up / Alt+Down, PageUp / PageDown); Ctrl+Up / Ctrl+Down: row
  *   Home / End           first / last cell of the row
  *   Backspace / Delete   clear the previous / current cell
  *   L                    write lyrics (chant) under the cells
  */
+/**
+ * Writing keys held down (physical code). One press writes once: a second
+ * keydown before the keyup is ignored. That covers key auto-repeat and the
+ * IME case, where Chrome with a Korean IME on sends a keyCode 229 ("Process")
+ * keydown and then the real keydown for the same key.
+ */
+const held = new Set<string>();
+
+export function handleSamulKeyUp(e: KeyboardEvent) {
+  held.delete(e.code);
+}
+
+export function clearSamulHeldKeys() {
+  held.clear();
+}
+
+/** Writes once per physical press; false when this press already wrote. */
+function firstPress(e: KeyboardEvent): boolean {
+  if (e.repeat || held.has(e.code)) return false;
+  held.add(e.code);
+  return true;
+}
+
 export function handleSamulKey(e: KeyboardEvent): boolean {
   const ctrl = e.ctrlKey;
+  // Numpad digits are strokes even with NumLock off (then e.key is End, ArrowDown, ...).
+  const pad = /^Numpad([0-9])$/.exec(e.code);
+  if (pad && !ctrl && !e.altKey) return digitKey(e, pad[1]);
   switch (e.key) {
     case 'ArrowLeft':
       if (ctrl) moveRow(-1);
@@ -44,13 +70,11 @@ export function handleSamulKey(e: KeyboardEvent): boolean {
       return true;
     case 'ArrowUp':
       if (ctrl) moveRow(-1);
-      else if (e.altKey) moveTrack(-1);
-      else toggleAccent('up');
+      else moveTrack(-1);
       return true;
     case 'ArrowDown':
       if (ctrl) moveRow(1);
-      else if (e.altKey) moveTrack(1);
-      else toggleAccent('down');
+      else moveTrack(1);
       return true;
     case 'PageUp':
       moveTrack(-1);
@@ -76,11 +100,16 @@ export function handleSamulKey(e: KeyboardEvent): boolean {
   if (ctrl || e.altKey) return false;
   if (!e.shiftKey) {
     if (e.code === 'Slash' || e.code === 'NumpadDivide') {
-      useSamul.getState().toggleHalfMode();
+      if (firstPress(e)) useSamul.getState().toggleHalfMode();
       return true;
     }
     if (e.code === 'Minus' || e.code === 'NumpadSubtract') {
-      shadeCell();
+      if (firstPress(e)) shadeCell();
+      return true;
+    }
+    // [ and ]: the up / down triangle (physical key, so it works with the Korean IME too).
+    if (e.code === 'BracketLeft' || e.code === 'BracketRight') {
+      if (firstPress(e)) toggleAccent(e.code === 'BracketLeft' ? 'up' : 'down');
       return true;
     }
   }
@@ -89,15 +118,21 @@ export function handleSamulKey(e: KeyboardEvent): boolean {
     return true;
   }
   // Use the physical key: Shift changes the character (Shift+1 is "!").
-  const m = /^(?:Digit|Numpad)([0-9])$/.exec(e.code);
+  const m = /^Digit([0-9])$/.exec(e.code);
   if (!m) return false;
-  if (m[1] === '0') {
+  return digitKey(e, m[1]);
+}
+
+/** 0: empty cell; 1-9: stroke of the instrument (Shift: grace stroke). */
+function digitKey(e: KeyboardEvent, d: string): boolean {
+  if (d === '0') {
     if (e.shiftKey) return false;
-    clearCell(true);
+    if (firstPress(e)) clearCell(true);
     return true;
   }
-  const code = strokeKey(m[1]);
+  const code = strokeKey(d);
   if (code === null) return false;
+  if (!firstPress(e)) return true;
   if (e.shiftKey) inputGrace(code);
   else inputStroke(code);
   return true;

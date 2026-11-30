@@ -19,7 +19,7 @@ export function isSamulPreset(p: VoicePreset): p is SamulInstrument {
 }
 
 /** Sound family used by the built-in synth (audio/samulVoice.ts). */
-export type SamulSound = 'gaeng' | 'gaengMute' | 'jing' | 'gung' | 'tta' | 'buk' | 'bukRim' | 'none';
+export type SamulSound = 'gaeng' | 'gaengShort' | 'gaengMute' | 'jing' | 'gung' | 'tta' | 'buk' | 'bukRim' | 'none';
 
 export interface Stroke {
   code: number;
@@ -57,7 +57,7 @@ const S = (
 export const STROKES: Stroke[] = [
   // kkwaenggwari
   S(60, 'kkwaenggwari', '갱', '1', 'Open stroke', [67], 0.85, ['gaeng']), // 갱
-  S(61, 'kkwaenggwari', '갠', '2', 'Short stroke', [67], 0.75, ['gaengMute']), // 갠
+  S(61, 'kkwaenggwari', '갠', '2', 'Short stroke', [67], 0.75, ['gaengShort']), // 갠
   S(62, 'kkwaenggwari', '갯', '3', 'Muted stroke', [68], 0.75, ['gaengMute']), // 갯
   S(63, 'kkwaenggwari', '개', '4', 'Light stroke', [67], 0.6, ['gaeng']), // 개
   S(64, 'kkwaenggwari', '개', '5', 'Light stroke (small)', [67], 0.45, ['gaengMute'], true), // 개 small

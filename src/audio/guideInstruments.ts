@@ -112,7 +112,7 @@ export function createGuideVoice(
   centreMidi = 64,
   preset?: VoicePreset,
 ): GuideVoice {
-  if (preset && isSamulPreset(preset)) return new SamulVoice(dest);
+  if (preset && isSamulPreset(preset)) return new SamulVoice(dest, preset);
   if (clef === 'percussion') return new PercussionVoice(dest);
   if (soundfont) return new SoundFontVoice(soundfont.player, soundfont.preset, dest, centreMidi);
   return new SynthVoice(dest, program);

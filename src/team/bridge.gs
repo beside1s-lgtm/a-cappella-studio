@@ -6,7 +6,8 @@
 //
 // Files in each team folder (the folder the leader links in the app):
 //   sss-team.json       team name, leader, members, songs, assignments
-//   sss-practice.json   practice seconds per member, song and day
+//   sss-practice.json   practice seconds and runs per member, song and day,
+//                       and test scores per member, song and part
 //   <song title>/       one folder per song: project.acs.json, submissions.json,
 //                       submissions/<member id>.<ext>
 
@@ -293,8 +294,10 @@ ACTIONS.me = function (folder, p) {
     out.submittedAt = sub && sub.trackId === mine[id] ? sub.at : null;
     songs.push(out);
   }
-  var practice = (readJson_(folder, PRACTICE_FILE) || { m: {} }).m[m.id] || {};
-  return { ok: true, teamName: t.teamName, name: m.name, songs: songs, practice: practice };
+  var pdata = readJson_(folder, PRACTICE_FILE) || { m: {} };
+  var practice = pdata.m[m.id] || {};
+  var tests = (pdata.t || {})[m.id] || {};
+  return { ok: true, teamName: t.teamName, name: m.name, songs: songs, practice: practice, tests: tests };
 };
 
 ACTIONS.song = function (folder, p) {
@@ -351,7 +354,10 @@ ACTIONS.submit = function (folder, p) {
   return { ok: true, at: subs[m.id].at };
 };
 
-/** Adds practice seconds: entries [{ song, day: 'YYYY-MM-DD', sec, last }]. */
+/**
+ * Adds practice: entries [{ song, day: 'YYYY-MM-DD', sec, last, runs }] and
+ * test scores: tests [{ song, track, score 0..100, pitch, timing, at }].
+ */
 ACTIONS.practice = function (folder, p) {
   var t = loadTeam_(folder);
   var m = member_(t, p);
@@ -369,15 +375,48 @@ ACTIONS.practice = function (folder, p) {
     var e = entries[i];
     if (!e || !ID_RE.test(String(e.song || '')) || !/^\d{4}-\d{2}-\d{2}$/.test(String(e.day || ''))) continue;
     var sec = Math.max(0, Math.min(6 * 3600, Math.round(Number(e.sec) || 0)));
-    if (!sec) continue;
+    var runs = Math.max(0, Math.min(500, Math.round(Number(e.runs) || 0)));
+    if (!sec && !runs) continue;
     var song = mine[e.song] || { d: {}, last: '' };
-    song.d[e.day] = Math.min(86400, (song.d[e.day] || 0) + sec);
+    if (sec) song.d[e.day] = Math.min(86400, (song.d[e.day] || 0) + sec);
+    if (runs) {
+      song.n = song.n || {};
+      song.n[e.day] = (song.n[e.day] || 0) + runs;
+    }
     var last = String(e.last || '');
     if (last > song.last) song.last = last;
     for (var day in song.d) if (day < cutoff) delete song.d[day];
+    if (song.n) for (var nd in song.n) if (nd < cutoff) delete song.n[nd];
     mine[e.song] = song;
   }
   data.m[m.id] = mine;
+  data.t = data.t || {};
+  var myTests = data.t[m.id] || {};
+  var tests = p.tests || [];
+  for (var j = 0; j < tests.length && j < 100; j++) {
+    var x = tests[j];
+    if (!x || !ID_RE.test(String(x.song || '')) || !ID_RE.test(String(x.track || ''))) continue;
+    var score = Math.round(Number(x.score));
+    if (!(score >= 0 && score <= 100)) continue;
+    var at = String(x.at || now_()).slice(0, 40);
+    var bySong = myTests[x.song] || {};
+    var rec = bySong[x.track] || { n: 0, best: 0, bestAt: '', last: 0, at: '' };
+    rec.n += 1;
+    if (score >= rec.best) {
+      rec.best = score;
+      rec.bestAt = at;
+    }
+    if (at >= rec.at) {
+      rec.last = score;
+      rec.at = at;
+      var pitch = Math.round(Number(x.pitch));
+      rec.pitch = x.pitch !== null && pitch >= 0 && pitch <= 100 ? pitch : null;
+      rec.timing = Math.max(0, Math.min(100, Math.round(Number(x.timing) || 0)));
+    }
+    bySong[x.track] = rec;
+    myTests[x.song] = bySong;
+  }
+  data.t[m.id] = myTests;
   writeJson_(folder, PRACTICE_FILE, data);
   return { ok: true };
 };
@@ -402,6 +441,7 @@ ACTIONS.roster = function (folder, p) {
   var members = t.members.map(function (m) {
     return { id: m.id, name: m.name, joinedAt: m.joinedAt, relink: !!m.relink, active: !!m.th };
   });
+  var pdata = readJson_(folder, PRACTICE_FILE) || { m: {} };
   return {
     ok: true,
     team: summary_(t),
@@ -409,7 +449,8 @@ ACTIONS.roster = function (folder, p) {
     members: members,
     songs: t.songs.map(publicSong_),
     assign: t.assign,
-    practice: (readJson_(folder, PRACTICE_FILE) || { m: {} }).m,
+    practice: pdata.m,
+    tests: pdata.t || {},
     submissions: subs,
   };
 };

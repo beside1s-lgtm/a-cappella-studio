@@ -1,87 +1,136 @@
-import * as Tone from 'tone';
-import { strokeByCode, type SamulSound } from '../samulnori/strokes';
+import { strokeByCode, type SamulInstrument, type SamulSound } from '../samulnori/strokes';
+import { HARD_FROM, SOUND_GAIN, synthSound, type SoundSet, type SynthSound } from './samulSynth';
 import type { GuideVoice } from './guideInstruments';
 
 /**
- * Built-in synthesized sounds for the samulnori instruments. These are
- * practice approximations (a bright metal hit for kkwaenggwari, a long
- * low gong for jing, two drum heads for janggu, a deep drum for buk), not
- * recordings of the real instruments.
+ * Built-in samulnori sounds (audio/samulSynth.ts): modelled vibration modes of
+ * the gongs and drum heads, computed once per sample rate and played as
+ * buffers. Still synthesized, not recordings, but close to how the real
+ * instruments ring.
+ *
+ * Muted kkwaenggwari strokes (gaen, gaet, deup) and the stop stroke (ut) damp
+ * a gong that is still ringing, as the player's hand inside the gong does.
  */
-export class SamulVoice implements GuideVoice {
-  private gaeng = new Tone.MetalSynth({
-    envelope: { attack: 0.001, decay: 0.35, release: 0.05 },
-    harmonicity: 3.1,
-    modulationIndex: 16,
-    resonance: 5200,
-    octaves: 0.8,
-    volume: -14,
-  });
-  private gaengMute = new Tone.MetalSynth({
-    envelope: { attack: 0.001, decay: 0.06, release: 0.02 },
-    harmonicity: 3.1,
-    modulationIndex: 16,
-    resonance: 5200,
-    octaves: 0.8,
-    volume: -14,
-  });
-  private jing = new Tone.FMSynth({
-    harmonicity: 1.41,
-    modulationIndex: 2.2,
-    oscillator: { type: 'sine' },
-    envelope: { attack: 0.02, decay: 3, sustain: 0, release: 2.5 },
-    modulation: { type: 'sine' },
-    modulationEnvelope: { attack: 0.1, decay: 1.5, sustain: 0.2, release: 2 },
-    volume: -6,
-  });
-  private gung = new Tone.MembraneSynth({ pitchDecay: 0.06, octaves: 3, envelope: { attack: 0.001, decay: 0.45, sustain: 0 }, volume: -4 });
-  private tta = new Tone.MembraneSynth({ pitchDecay: 0.01, octaves: 2, envelope: { attack: 0.001, decay: 0.09, sustain: 0 }, volume: -8 });
-  private ttaNoise = new Tone.NoiseSynth({ noise: { type: 'white' }, envelope: { attack: 0.001, decay: 0.04, sustain: 0 }, volume: -20 });
-  private buk = new Tone.MembraneSynth({ pitchDecay: 0.08, octaves: 4, envelope: { attack: 0.001, decay: 0.6, sustain: 0 }, volume: -2 });
-  private rim = new Tone.MembraneSynth({ pitchDecay: 0.004, octaves: 1.5, envelope: { attack: 0.001, decay: 0.04, sustain: 0 }, volume: -10 });
 
-  constructor(dest: AudioNode) {
-    for (const n of [this.gaeng, this.gaengMute, this.jing, this.gung, this.tta, this.ttaNoise, this.buk, this.rim]) {
-      Tone.connect(n, dest);
-    }
+type Buffers = { soft: AudioBuffer[]; hard: AudioBuffer[] };
+const cache = new Map<string, Buffers>();
+
+function toBuffers(set: SoundSet, sr: number): Buffers {
+  const conv = (a: Float32Array) => {
+    const b = new AudioBuffer({ length: a.length, sampleRate: sr, numberOfChannels: 1 });
+    b.copyToChannel(a, 0);
+    return b;
+  };
+  const soft = set.soft.map(conv);
+  return { soft, hard: set.hard === set.soft ? soft : set.hard.map(conv) };
+}
+
+function buffersFor(sound: SynthSound, sr: number): Buffers {
+  const key = `${sound}@${sr}`;
+  let b = cache.get(key);
+  if (!b) {
+    b = toBuffers(synthSound(sound, sr), sr);
+    cache.set(key, b);
+  }
+  return b;
+}
+
+/**
+ * Computes every samulnori sound in idle moments, one sound per step, so the
+ * first press of play does not stall. Called when a samulnori score opens.
+ */
+export function warmSamulSounds(sr: number) {
+  const todo: SynthSound[] = ['gaeng', 'gaengShort', 'gaengMute', 'gung', 'tta', 'buk', 'bukRim', 'jing'];
+  const step = () => {
+    const s = todo.shift();
+    if (!s) return;
+    buffersFor(s, sr);
+    setTimeout(step, 30);
+  };
+  setTimeout(step, 300);
+}
+
+const SOUNDS_OF: Record<SamulInstrument, SynthSound[]> = {
+  kkwaenggwari: ['gaeng', 'gaengShort', 'gaengMute'],
+  jing: ['jing'],
+  janggu: ['gung', 'tta'],
+  buk: ['buk', 'bukRim'],
+};
+
+/** Strokes that stop the ringing of the same instrument. */
+const DAMPS = new Set<SamulSound>(['gaengShort', 'gaengMute', 'none']);
+
+interface Ringing {
+  src: AudioBufferSourceNode;
+  gain: GainNode;
+  start: number;
+}
+
+export class SamulVoice implements GuideVoice {
+  private ctx: BaseAudioContext;
+  private out: GainNode;
+  private turn = 0;
+  private ringing: Ringing[] = [];
+
+  constructor(dest: AudioNode, inst?: SamulInstrument) {
+    this.ctx = dest.context;
+    this.out = this.ctx.createGain();
+    this.out.connect(dest);
+    // Build this instrument's sounds now, not at the first hit.
+    const sr = this.ctx.sampleRate;
+    for (const s of inst ? SOUNDS_OF[inst] : []) buffersFor(s, sr);
   }
 
   play(code: number, when: number, _dur: number, vel = 0.8) {
     const stroke = strokeByCode(code);
     if (!stroke) return;
-    for (const s of stroke.sounds) this.hit(s, when, vel);
+    if (stroke.sounds.some((s) => DAMPS.has(s))) this.damp(when);
+    if (vel <= 0) return;
+    this.turn++;
+    for (const s of stroke.sounds) if (s !== 'none') this.hit(s, when, vel);
   }
 
-  private hit(s: SamulSound, when: number, vel: number) {
-    switch (s) {
-      case 'gaeng':
-        this.gaeng.triggerAttackRelease(520, 0.3, when, vel);
-        break;
-      case 'gaengMute':
-        this.gaengMute.triggerAttackRelease(520, 0.05, when, vel);
-        break;
-      case 'jing':
-        this.jing.triggerAttackRelease('A1', 2.5, when, vel);
-        break;
-      case 'gung':
-        this.gung.triggerAttackRelease('C2', 0.4, when, vel);
-        break;
-      case 'tta':
-        this.tta.triggerAttackRelease('G4', 0.06, when, vel);
-        this.ttaNoise.triggerAttackRelease(0.03, when, vel);
-        break;
-      case 'buk':
-        this.buk.triggerAttackRelease('F1', 0.5, when, vel);
-        break;
-      case 'bukRim':
-        this.rim.triggerAttackRelease('C5', 0.03, when, vel);
-        break;
-      default:
-        break;
+  private hit(sound: SynthSound, when: number, vel: number) {
+    const bufs = buffersFor(sound, this.ctx.sampleRate);
+    const layer = vel >= HARD_FROM ? bufs.hard : bufs.soft;
+    const buf = layer[this.turn % layer.length];
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const gain = this.ctx.createGain();
+    gain.gain.value = SOUND_GAIN[sound] * Math.pow(Math.min(1, vel), 1.4);
+    src.connect(gain).connect(this.out);
+    src.start(when);
+    const r: Ringing = { src, gain, start: when };
+    if (buf.duration > 0.3) this.ringing.push(r);
+    src.onended = () => {
+      gain.disconnect();
+      this.ringing = this.ringing.filter((x) => x !== r);
+    };
+  }
+
+  /** Hand damping: sounds started before `when` fade out quickly from then. */
+  private damp(when: number) {
+    for (const r of this.ringing) {
+      if (r.start >= when) continue;
+      r.gain.gain.setTargetAtTime(0, when, 0.012);
+      try {
+        r.src.stop(when + 0.1);
+      } catch {
+        // already stopped
+      }
     }
+    this.ringing = this.ringing.filter((r) => r.start >= when);
   }
 
   dispose() {
-    for (const n of [this.gaeng, this.gaengMute, this.jing, this.gung, this.tta, this.ttaNoise, this.buk, this.rim]) n.dispose();
+    for (const r of this.ringing) {
+      try {
+        r.src.stop();
+      } catch {
+        // already stopped
+      }
+    }
+    this.ringing = [];
+    this.out.disconnect();
   }
 }

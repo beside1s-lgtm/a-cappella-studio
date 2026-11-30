@@ -153,11 +153,11 @@ export const SamulToolbar = memo(function SamulToolbar() {
         <button type="button" onMouseDown={keepFocus} onClick={() => useSamul.getState().toggleHalfMode()} className={`${btn} ${ui.halfMode ? on : off}`} title={t('Half-cell input (/)')}>
           {t('Half cell')} <Kbd>/</Kbd>
         </button>
-        <button type="button" onMouseDown={keepFocus} onClick={() => toggleAccent('up')} className={`${btn} ${st.accent === 'up' ? on : off}`} title={t('Up triangle mark (Up arrow)')}>
-          {'▲'} <Kbd>{'↑'}</Kbd>
+        <button type="button" onMouseDown={keepFocus} onClick={() => toggleAccent('up')} className={`${btn} ${st.accent === 'up' ? on : off}`} title={t('Up triangle mark ([)')}>
+          {'▲'} <Kbd>[</Kbd>
         </button>
-        <button type="button" onMouseDown={keepFocus} onClick={() => toggleAccent('down')} className={`${btn} ${st.accent === 'down' ? on : off}`} title={t('Down triangle mark (Down arrow)')}>
-          {'▼'} <Kbd>{'↓'}</Kbd>
+        <button type="button" onMouseDown={keepFocus} onClick={() => toggleAccent('down')} className={`${btn} ${st.accent === 'down' ? on : off}`} title={t('Down triangle mark (])')}>
+          {'▼'} <Kbd>]</Kbd>
         </button>
         <button type="button" onMouseDown={keepFocus} onClick={() => shadeCell()} className={`${btn} ${st.shade ? on : off}`} title={t('Shade the cell, gungchae part (-)')}>
           {t('Shade')} <Kbd>-</Kbd>

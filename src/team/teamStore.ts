@@ -7,7 +7,7 @@ import { SYNC_OFFSET_LIMIT_MS, type VoiceRecording } from '../types/playback';
 import { t as tr } from '../i18n';
 import { base64ToBlob, blobToBase64, call, MAX_UPLOAD_BYTES, ping, TeamError, type TeamErrorCode } from './api';
 import { folderIdFrom, isBridgeUrl, normalizeBridgeUrl, type Invite } from './links';
-import type { DeviceTeam, LeaderTeam, MemberSong, MemberTeam, PracticeSong, Role, Roster, TeamSong } from './types';
+import type { DeviceTeam, LeaderTeam, MemberSong, MemberTeam, MemberTests, PracticeSong, Role, Roster, TeamSong } from './types';
 
 /**
  * Team state for this device: who uses it (leader, member, or no team), the
@@ -17,7 +17,6 @@ import type { DeviceTeam, LeaderTeam, MemberSong, MemberTeam, PracticeSong, Role
  */
 
 const DEVICE_KEY = 'sss.team.v1';
-const UNLOCK_KEY = 'sss.leaderUnlocked';
 const SONG_CACHE_KEY = 'sss.songCache.v1';
 
 function loadDevice(): DeviceTeam {
@@ -42,23 +41,6 @@ function saveDevice(d: DeviceTeam) {
     localStorage.setItem(DEVICE_KEY, JSON.stringify(d));
   } catch {
     /* storage blocked: lasts for this tab only */
-  }
-}
-
-function sessionUnlocked(teamId: string | undefined): boolean {
-  try {
-    return !!teamId && sessionStorage.getItem(UNLOCK_KEY) === teamId;
-  } catch {
-    return false;
-  }
-}
-
-function setSessionUnlocked(teamId: string | null) {
-  try {
-    if (teamId) sessionStorage.setItem(UNLOCK_KEY, teamId);
-    else sessionStorage.removeItem(UNLOCK_KEY);
-  } catch {
-    /* not kept across reloads */
   }
 }
 
@@ -108,6 +90,8 @@ export interface MemberView {
   name: string;
   songs: MemberSong[];
   practice: Record<string, PracticeSong>;
+  /** My test results per song and part. */
+  tests: MemberTests;
 }
 
 interface TeamState {
@@ -134,7 +118,7 @@ interface TeamState {
   /** Leader on a new device: an existing team folder. */
   connectLeader: (p: { bridgeUrl: string; folder: string; leaderName: string; pin: string }) => Promise<boolean>;
   leaderLogin: (leaderName: string, pin: string) => Promise<boolean>;
-  lockLeader: () => void;
+  signOutLeader: () => void;
   forgetLeaderTeam: () => void;
   loadRoster: () => Promise<void>;
   saveSong: () => Promise<boolean>;
@@ -182,7 +166,8 @@ export const useTeam = create<TeamState>()((set, get) => {
       if (failure.code === 'cancelled') return undefined;
       // An expired or replaced leader sign-in: ask for name and key again.
       if (failure.code === 'auth' && get().device.role === 'leader') {
-        setSessionUnlocked(null);
+        const l = get().device.leader;
+        if (l) putDevice({ leader: { ...l, token: '' } });
         set({ unlocked: false });
       }
       set({ failure });
@@ -224,7 +209,6 @@ export const useTeam = create<TeamState>()((set, get) => {
       pinCheck: await makePinCheck(pin),
     };
     putDevice({ role: 'leader', leader: l, bridgeUrl });
-    setSessionUnlocked(teamId);
     set({ unlocked: true, roster: null });
   };
 
@@ -253,7 +237,7 @@ export const useTeam = create<TeamState>()((set, get) => {
 
   return {
     device: device0,
-    unlocked: device0.role === 'leader' && sessionUnlocked(device0.leader?.teamId),
+    unlocked: device0.role === 'leader' && !!device0.leader?.token,
     busy: null,
     failure: null,
     progress: null,
@@ -269,7 +253,6 @@ export const useTeam = create<TeamState>()((set, get) => {
     chooseRole: (role) => {
       putDevice({ role });
       if (role !== 'leader') {
-        setSessionUnlocked(null);
         set({ unlocked: false });
       }
       set({ failure: null });
@@ -310,7 +293,6 @@ export const useTeam = create<TeamState>()((set, get) => {
         if (failure.code === 'network' && !navigator.onLine) {
           const sameName = leaderName.replace(/\s+/g, ' ').trim().toLowerCase() === l.leaderName.toLowerCase();
           if (sameName && (await sha(`${l.pinCheck.salt}|${pin}`)) === l.pinCheck.hash) {
-            setSessionUnlocked(l.teamId);
             set({ unlocked: true, failure: { code: 'network', detail: 'offline' } });
             return true;
           }
@@ -324,15 +306,15 @@ export const useTeam = create<TeamState>()((set, get) => {
       }
     },
 
-    lockLeader: () => {
-      setSessionUnlocked(null);
-      set({ unlocked: false, roster: null });
+    signOutLeader: () => {
+      const l = get().device.leader;
+      putDevice({ role: null, leader: l ? { ...l, token: '' } : null });
+      set({ unlocked: false, roster: null, welcome: false, failure: null });
     },
 
     forgetLeaderTeam: () => {
-      setSessionUnlocked(null);
       putDevice({ leader: null, role: null });
-      set({ unlocked: false, roster: null });
+      set({ unlocked: false, roster: null, welcome: false, failure: null });
     },
 
     loadRoster: async () => {
@@ -463,6 +445,7 @@ export const useTeam = create<TeamState>()((set, get) => {
           name: String(r.name ?? ''),
           songs: (r.songs as MemberSong[]) ?? [],
           practice: (r.practice as Record<string, PracticeSong>) ?? {},
+          tests: (r.tests as MemberTests) ?? {},
         };
         set({ me });
         const m = member();
@@ -527,7 +510,7 @@ export const useTeam = create<TeamState>()((set, get) => {
 
     leaveMemberTeam: () => {
       putDevice({ member: null, role: null });
-      set({ me: null, openSongId: null });
+      set({ me: null, openSongId: null, failure: null });
     },
   };
 });

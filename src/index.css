@@ -141,3 +141,8 @@ body {
 .hdr[data-rows='m'] .hdr-sep {
   display: none;
 }
+
+/* Export dialog: the section a File menu item opened, briefly outlined. */
+.export-sec-focus {
+  box-shadow: 0 0 0 2px rgb(96 165 250 / 0.8);
+}

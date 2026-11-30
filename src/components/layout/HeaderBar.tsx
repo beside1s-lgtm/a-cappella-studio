@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { useShallow } from 'zustand/react/shallow';
 import { useEditor } from '../../store/projectStore';
@@ -14,6 +14,7 @@ import {
   RedoIcon,
   ShareIcon,
   UndoIcon,
+  CloudIcon,
 } from '../icons';
 import { openProjectFile, saveProjectFile } from '../../store/fileActions';
 import { NewProjectDialog } from './NewProjectDialog';
@@ -21,10 +22,15 @@ import { SAMUL_FRAMES } from '../../lib/factory';
 import { defaultGroups } from '../../samulnori/grid';
 import { TransportControls } from './TransportControls';
 import { LANGUAGES, useLang, useT, type Lang } from '../../i18n';
-import { TeamButtons } from '../team/TeamButtons';
+import { useTeam } from '../../team/teamStore';
+import { teamErrorTitle } from '../team/teamUi';
+import { TeamName } from '../team/TeamName';
+import type { ExportFocus } from '../export/ExportDialog';
 
 // Export code (encoders, MIDI / MusicXML, bundles) loads on first use.
 const ExportDialog = lazy(() => import('../export/ExportDialog').then((m) => ({ default: m.ExportDialog })));
+// The team panel loads on first use.
+const LeaderPanel = lazy(() => import('../team/LeaderPanel').then((m) => ({ default: m.LeaderPanel })));
 
 const TIME_OPTIONS: TimeSignature[] = [
   { beats: 2, beatValue: 4 },
@@ -103,7 +109,234 @@ function SamulMeter({ tempo, timeSignature }: { tempo: number; timeSignature: Ti
 const toolBtn =
   'flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-700 bg-slate-900 px-2 text-xs text-slate-300 hover:bg-slate-800 hover:text-slate-100 disabled:opacity-35 disabled:hover:bg-slate-900';
 
-/** File and history controls. Subscribes only to history lengths and autosave state. */
+const menuItemCls =
+  'flex w-full items-center gap-3 rounded-md px-2.5 py-1.5 text-left text-slate-200 outline-none hover:bg-slate-800 focus-visible:bg-slate-800 disabled:opacity-40 disabled:hover:bg-transparent';
+
+/** One File menu entry: icon, a plain name and a short line saying what it does. */
+function MenuItem({
+  icon,
+  label,
+  hint,
+  onSelect,
+  disabled,
+}: {
+  icon: ReactNode;
+  label: string;
+  hint: string;
+  onSelect: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button role="menuitem" type="button" className={menuItemCls} onClick={onSelect} disabled={disabled}>
+      <span className="flex w-7 shrink-0 justify-center text-slate-400">{icon}</span>
+      <span className="min-w-0">
+        <span className="block text-[13px] font-medium leading-tight">{label}</span>
+        <span className="block text-[11px] leading-tight text-slate-400">{hint}</span>
+      </span>
+    </button>
+  );
+}
+
+function MenuHeading({ children }: { children: ReactNode }) {
+  return <div className="px-2.5 pb-0.5 pt-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">{children}</div>;
+}
+
+/** Text badge in place of an icon, so the export formats look different at a glance. */
+function FormatBadge({ children }: { children: string }) {
+  return <span className="rounded border border-slate-600 px-1 text-[9px] font-bold leading-[14px] text-slate-300">{children}</span>;
+}
+
+/**
+ * File menu: every file action (new, open, save, export, team share, team
+ * folder) behind one labelled button, each entry named for what it does.
+ */
+const FileMenu = memo(function FileMenu() {
+  const t = useT();
+  const { role, busy, welcome } = useTeam(useShallow((s) => ({ role: s.device.role, busy: s.busy, welcome: s.welcome })));
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
+  const [newOpen, setNewOpen] = useState(false);
+  const [exportFocus, setExportFocus] = useState<ExportFocus | null>(null);
+  const [teamOpen, setTeamOpen] = useState(false);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const leader = role === 'leader';
+
+  // A new team opens its panel once (same as the former Team button).
+  useEffect(() => {
+    if (welcome) setTeamOpen(true);
+  }, [welcome]);
+
+  const close = (refocus = false) => {
+    setMenuPos(null);
+    if (refocus) btnRef.current?.focus();
+  };
+
+  useEffect(() => {
+    if (!menuPos) return;
+    menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')?.focus();
+    const onDown = (e: PointerEvent) => {
+      const tgt = e.target as Node;
+      if (!menuRef.current?.contains(tgt) && !btnRef.current?.contains(tgt)) setMenuPos(null);
+    };
+    const onResize = () => setMenuPos(null);
+    document.addEventListener('pointerdown', onDown);
+    window.addEventListener('resize', onResize);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [menuPos]);
+
+  const onMenuKey = (e: React.KeyboardEvent) => {
+    // Keep keys away from the score shortcuts while the menu is open.
+    e.stopPropagation();
+    if (e.key === 'Escape' || e.key === 'Tab') {
+      if (e.key === 'Escape') e.preventDefault();
+      close(e.key === 'Escape');
+      return;
+    }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return;
+    e.preventDefault();
+    const items = [...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? [])];
+    if (!items.length) return;
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    const next =
+      e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+    items[next].focus();
+  };
+
+  const toggle = () => {
+    if (menuPos) return close();
+    const r = btnRef.current!.getBoundingClientRect();
+    setMenuPos({ top: r.bottom + 4, left: Math.max(4, Math.min(r.left, window.innerWidth - 292)) });
+  };
+
+  const pick = (fn: () => void) => () => {
+    close();
+    fn();
+  };
+
+  const saveToTeam = async () => {
+    if (await useTeam.getState().saveSong()) return;
+    const f = useTeam.getState().failure;
+    if (f) useEditor.getState().setStatus(t(teamErrorTitle(f.code)), 'warning');
+  };
+
+  const exportMidi = async () => {
+    try {
+      (await import('../../interop/scoreFiles')).downloadMidi();
+      useEditor.getState().setStatus(t('Saved MIDI file'), 'info');
+    } catch (err) {
+      useEditor.getState().setStatus(t((err as Error).message), 'warning');
+    }
+  };
+
+  return (
+    <>
+      <button
+        ref={btnRef}
+        type="button"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={toggle}
+        aria-haspopup="menu"
+        aria-expanded={!!menuPos}
+        className={`${toolBtn} ${menuPos ? '!bg-slate-800 !text-slate-100' : ''}`}
+        title={t('New, open, save, export and team sharing')}
+      >
+        <FileIcon size={14} />
+        <span>{t('File')}</span>
+        <ChevronDownIcon size={11} />
+      </button>
+
+      {menuPos &&
+        createPortal(
+          <div
+            ref={menuRef}
+            role="menu"
+            aria-label={t('File')}
+            onKeyDown={onMenuKey}
+            style={{ top: menuPos.top, left: menuPos.left }}
+            className="fixed z-50 max-h-[calc(100vh-4rem)] w-[18rem] overflow-y-auto whitespace-normal rounded-lg border border-slate-700 bg-slate-900 p-1 shadow-xl"
+          >
+            <MenuItem icon={<FileIcon size={15} />} label={t('New score')} hint={t('Start a blank score')} onSelect={pick(() => setNewOpen(true))} />
+            <MenuItem
+              icon={<FolderIcon size={15} />}
+              label={t('Open')}
+              hint={t('Project, MIDI or MusicXML file (Ctrl+O)')}
+              onSelect={pick(openProjectFile)}
+            />
+            <MenuItem
+              icon={<DownloadIcon size={15} />}
+              label={t('Save project')}
+              hint={t('Project file on this computer (Ctrl+S)')}
+              onSelect={pick(saveProjectFile)}
+            />
+
+            <div className="my-1 h-px bg-slate-800" />
+            <MenuHeading>{t('Export')}</MenuHeading>
+            <MenuItem icon={<FormatBadge>MID</FormatBadge>} label={t('MIDI (.mid)')} hint={t('Downloads right away')} onSelect={pick(exportMidi)} />
+            <MenuItem
+              icon={<FormatBadge>PDF</FormatBadge>}
+              label={t('Printed score (PDF)')}
+              hint={t('Choose parts and layout, then save')}
+              onSelect={pick(() => setExportFocus('pdf'))}
+            />
+            <MenuItem
+              icon={<FormatBadge>WAV</FormatBadge>}
+              label={t('Audio (WAV)')}
+              hint={t('Finished song or per-voice stems')}
+              onSelect={pick(() => setExportFocus('wav'))}
+            />
+            <MenuItem
+              icon={<FormatBadge>XML</FormatBadge>}
+              label={t('MusicXML and other score files')}
+              hint={t('For MuseScore, Finale, Sibelius')}
+              onSelect={pick(() => setExportFocus('score'))}
+            />
+
+            <div className="my-1 h-px bg-slate-800" />
+            <MenuHeading>{t('Team')}</MenuHeading>
+            <MenuItem
+              icon={<ShareIcon size={15} />}
+              label={t('Team share (project bundle)')}
+              hint={t('Score and every take in one file for members')}
+              onSelect={pick(() => setExportFocus('bundle'))}
+            />
+            {leader && (
+              <MenuItem
+                icon={<CloudIcon size={15} />}
+                label={busy === 'saveSong' ? t('Saving') : t('Save to team folder')}
+                hint={t('Upload this song to the team cloud folder')}
+                disabled={busy !== null}
+                onSelect={pick(saveToTeam)}
+              />
+            )}
+            <MenuItem
+              icon={<CloudIcon size={15} />}
+              label={leader ? t('Team management') : t('Make or join a team')}
+              hint={leader ? t('Team: members, songs and settings') : t('Go to the team start screen')}
+              onSelect={pick(() => (leader ? setTeamOpen(true) : useTeam.getState().chooseRole(null)))}
+            />
+          </div>,
+          document.body,
+        )}
+
+      {newOpen && <NewProjectDialog onClose={() => setNewOpen(false)} />}
+      {exportFocus && (
+        <Suspense fallback={null}>
+          <ExportDialog focus={exportFocus} onClose={() => setExportFocus(null)} />
+        </Suspense>
+      )}
+      {teamOpen && leader && (
+        <Suspense fallback={null}>
+          <LeaderPanel initialTab={welcome ? 'settings' : 'members'} onClose={() => setTeamOpen(false)} />
+        </Suspense>
+      )}
+    </>
+  );
+});
+
+/** File menu plus undo / redo. Subscribes only to history lengths and autosave state. */
 const FileControls = memo(function FileControls() {
   const { canUndo, canRedo, autosaveOk } = useEditor(
     useShallow((s) => ({ canUndo: s.past.length > 0, canRedo: s.future.length > 0, autosaveOk: s.autosaveOk })),
@@ -111,38 +344,9 @@ const FileControls = memo(function FileControls() {
   const a = useEditor.getState();
   const keep = (e: React.MouseEvent) => e.preventDefault();
   const t = useT();
-  const [exportOpen, setExportOpen] = useState(false);
-  const [newOpen, setNewOpen] = useState(false);
   return (
     <div className="hdr-files flex flex-wrap items-center gap-1">
-      <button type="button" onMouseDown={keep} onClick={() => setNewOpen(true)} className={toolBtn} title={t('New project')}>
-        <FileIcon size={14} />
-        <span className="hdr-new-label">New</span>
-      </button>
-      {newOpen && <NewProjectDialog onClose={() => setNewOpen(false)} />}
-      <button type="button" onMouseDown={keep} onClick={openProjectFile} className={toolBtn} title={t('Open a project, MIDI or MusicXML file (Ctrl+O)')}>
-        <FolderIcon size={14} />
-        <span className="hdr-label">{t('Open')}</span>
-      </button>
-      <button type="button" onMouseDown={keep} onClick={saveProjectFile} className={toolBtn} title={t('Save project file (Ctrl+S)')} aria-label={t('Save')}>
-        <DownloadIcon size={14} />
-      </button>
-      <button
-        type="button"
-        onMouseDown={keep}
-        onClick={() => setExportOpen(true)}
-        className={toolBtn}
-        title={t('Export the finished song, stems (WAV), MIDI or MusicXML, and share project bundles')}
-        aria-label={t('Export')}
-      >
-        <ShareIcon size={14} />
-      </button>
-      {exportOpen && (
-        <Suspense fallback={null}>
-          <ExportDialog onClose={() => setExportOpen(false)} />
-        </Suspense>
-      )}
-      <TeamButtons btnClass={toolBtn} labelClass="hdr-label" />
+      <FileMenu />
       <div className="mx-1 h-6 w-px bg-slate-700" />
       <button
         type="button"
@@ -166,7 +370,6 @@ const FileControls = memo(function FileControls() {
       >
         <RedoIcon size={14} />
       </button>
-      {/* Only a failure is worth header space; normal autosave stays silent. */}
       {!autosaveOk && (
         <span
           className="ml-1 shrink-0 whitespace-nowrap text-[11px] text-red-300"
@@ -396,6 +599,7 @@ export const HeaderBar = memo(function HeaderBar() {
     >
       <div className="hdr-group hdr-first">
       <img src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="SSS" title="School Score Studio" className="h-7 w-7 shrink-0 rounded-md" draggable={false} />
+      <TeamName className="max-w-[10rem]" />
 
       <input
         value={title}

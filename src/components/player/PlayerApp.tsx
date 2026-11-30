@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useEditor } from '../../store/projectStore';
 import { useMixer } from '../../store/mixerStore';
@@ -7,12 +7,14 @@ import type { PlaybackMode } from '../../types/playback';
 import { openProjectFile } from '../../store/fileActions';
 import { useT } from '../../i18n';
 import { TeamButtons } from '../team/TeamButtons';
+import { TeamName } from '../team/TeamName';
 import { ScoreView } from '../score/ScoreView';
 import { SamulScoreView } from '../samulnori/SamulScoreView';
 import { COLUMN_TOP_PAD, TRACK_HEIGHT } from '../score/layout';
 import { jumpToCursorBar, Segmented, startPlayback, togglePause } from '../layout/TransportControls';
 import { FolderIcon, MetronomeIcon, PauseIcon, PlayIcon, StopIcon, WarningIcon } from '../icons';
 import { canFullscreen, enterLandscapeFullscreen, isFullscreen, isStandalone } from '../../mobile/playerMode';
+import { PartTest, useLocalTests } from '../member/PartTest';
 
 
 const MODES: { id: PlaybackMode; label: string; title: string }[] = [
@@ -88,6 +90,7 @@ function PlayerBar() {
       style={{ paddingLeft: 'max(0.5rem, env(safe-area-inset-left))', paddingRight: 'max(0.5rem, env(safe-area-inset-right))' }}
     >
       <img src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="SSS" className="h-7 w-7 shrink-0 rounded-md" draggable={false} />
+      <TeamName className="max-w-[7rem]" />
       <span className="hidden min-w-0 max-w-[9rem] shrink truncate text-sm font-medium text-slate-100 min-[820px]:block" title={title}>
         {title}
       </span>
@@ -153,6 +156,7 @@ function PlayerBar() {
         <MetronomeIcon size={16} />
       </button>
       <span className="shrink-0 px-0.5 text-xs text-slate-400">♩={tempo}</span>
+      <PlayerTest />
       {canFullscreen() && (
         <button
           type="button"
@@ -166,6 +170,18 @@ function PlayerBar() {
       )}
     </header>
   );
+}
+
+/** Test on the phone screen (leader or solo): the score stays on this device. */
+function PlayerTest() {
+  const { projectId, tracks, activeTrackId } = useEditor(
+    useShallow((s) => ({ projectId: s.project.id, tracks: s.project.tracks, activeTrackId: s.activeTrackId })),
+  );
+  const parts = useMemo(() => tracks.map((tr) => ({ trackId: tr.id, name: tr.name })), [tracks]);
+  const [records, add] = useLocalTests(projectId);
+  const onTrack = useCallback((id: string) => useEditor.getState().setActiveTrack(id), []);
+  if (!parts.length) return null;
+  return <PartTest parts={parts} track={activeTrackId} onTrack={onTrack} records={records} onResult={add} buttonClass="h-9 px-2.5 text-sm" />;
 }
 
 /** Bar playback starts from: tap a bar in the score, or step here. */
@@ -267,7 +283,7 @@ function OrientationGate() {
         </svg>
       )}
       <p className="max-w-xs text-sm text-slate-300">
-        {portrait ? t('Turn your phone sideways to see the score.') : t('On a phone you can play scores. Edit them on a computer.')}
+        {portrait ? t('Turn your phone sideways to see the score.') : t('On a phone you can play scores and test your singing. Edit them on a computer.')}
       </p>
       {canFullscreen() && (
         <button
