@@ -1,5 +1,6 @@
 import type {
   CorrectionStats,
+  ScoredNote,
   HarmonyRequest,
   HarmonyResult,
   MelodyExtractOptions,
@@ -7,6 +8,7 @@ import type {
   StereoPan,
 } from '../types/dsp';
 import type { CorrectNote } from './correct';
+import type { ScoreNoteInput } from './score';
 
 /** Messages between the UI thread (dsp/client.ts) and the DSP worker. */
 export type WorkerJob =
@@ -29,6 +31,7 @@ export type WorkerJob =
       pitchStrength: number;
       timingStrength: number;
     }
+  | { kind: 'score'; pcm: Float32Array; sampleRate: number; notes: ScoreNoteInput[]; pitched: boolean }
   | { kind: 'harmony'; request: HarmonyRequest }
   | { kind: 'suggest'; request: HarmonyRequest };
 
@@ -36,6 +39,7 @@ export type WorkerResult =
   | { kind: 'melody'; result: MelodyExtractResult }
   | { kind: 'level'; result: { activeRmsDb: number; peakDb: number } }
   | { kind: 'correct'; data: Float32Array; stats: CorrectionStats }
+  | { kind: 'score'; notes: ScoredNote[] }
   | { kind: 'harmony'; result: HarmonyResult }
   | { kind: 'suggest'; chords: string[] };
 

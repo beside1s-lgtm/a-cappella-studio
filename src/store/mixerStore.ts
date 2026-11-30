@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import {
   DEFAULT_MIX,
+  MAX_TAKES_PER_VOICE,
   SYNC_OFFSET_LIMIT_MS,
   type AudioSourceMode,
   type GuideSound,
@@ -20,7 +21,10 @@ import { useEditor } from './projectStore';
  */
 interface MixerState {
   mixes: Record<string, TrackMix>;
+  /** The take each voice plays (one per voice). */
   recordings: Record<string, VoiceRecording>;
+  /** Earlier takes of each voice kept for choosing, oldest first. Never includes the one in use. */
+  otherTakes: Record<string, VoiceRecording[]>;
   mode: PlaybackMode;
   metronome: boolean;
   recordKind: RecordingKind;
@@ -43,9 +47,19 @@ interface MixerState {
   toggleMetronome: () => void;
   setRecordKind: (kind: RecordingKind) => void;
   setOffset: (trackId: string, offsetMs: number) => void;
-  /** Stores a new take, revoking the previous take's object URL. */
+  /**
+   * Stores a new take and makes it the one in use. The previous take is kept
+   * in otherTakes (unless it has the same origin, then it is replaced).
+   */
   putRecording: (rec: VoiceRecording) => void;
+  /** Uses another kept take of the voice. */
+  chooseTake: (trackId: string, takeId: string) => void;
+  /** Deletes one take; deleting the one in use switches to the newest remaining take. */
+  removeTake: (trackId: string, takeId: string) => void;
+  /** Deletes the take in use (the newest remaining take takes over). */
   removeRecording: (trackId: string) => void;
+  /** Deletes every take of every voice. */
+  clearTakes: () => void;
   setSpotlight: (trackId: string | null) => void;
   setMessage: (message: string | null) => void;
 }
@@ -65,6 +79,7 @@ export const useMixer = create<MixerState>()((set, get) => {
   return {
     mixes: {},
     recordings: {},
+    otherTakes: {},
     mode: 'all',
     metronome: false,
     recordKind: 'audio',
@@ -96,18 +111,69 @@ export const useMixer = create<MixerState>()((set, get) => {
     },
 
     putRecording: (rec) => {
-      revoke(get().recordings[rec.trackId]);
-      set((s) => ({ recordings: { ...s.recordings, [rec.trackId]: rec } }));
-      patchMix(rec.trackId, { source: 'recording' });
+      const s = get();
+      const id = rec.trackId;
+      const prev = s.recordings[id];
+      const same = (r: VoiceRecording) => !!rec.origin && r.origin === rec.origin;
+      let others = s.otherTakes[id] ?? [];
+      others.filter(same).forEach(revoke);
+      others = others.filter((r) => !same(r));
+      if (prev) {
+        if (same(prev)) revoke(prev);
+        else others = [...others, prev].sort((a, b) => a.createdAt - b.createdAt);
+      }
+      while (others.length > MAX_TAKES_PER_VOICE - 1) revoke(others.shift());
+      set({ recordings: { ...s.recordings, [id]: rec }, otherTakes: { ...s.otherTakes, [id]: others } });
+      patchMix(id, { source: 'recording' });
+    },
+
+    chooseTake: (trackId, takeId) => {
+      const s = get();
+      const others = s.otherTakes[trackId] ?? [];
+      const next = others.find((r) => r.id === takeId);
+      if (!next) return;
+      const prev = s.recordings[trackId];
+      const rest = others.filter((r) => r !== next);
+      if (prev) rest.push(prev);
+      rest.sort((a, b) => a.createdAt - b.createdAt);
+      set({ recordings: { ...s.recordings, [trackId]: next }, otherTakes: { ...s.otherTakes, [trackId]: rest } });
+      patchMix(trackId, { source: 'recording' });
+    },
+
+    removeTake: (trackId, takeId) => {
+      const s = get();
+      const others = s.otherTakes[trackId] ?? [];
+      const gone = others.find((r) => r.id === takeId);
+      if (gone) {
+        revoke(gone);
+        set({ otherTakes: { ...s.otherTakes, [trackId]: others.filter((r) => r !== gone) } });
+      } else if (s.recordings[trackId]?.id === takeId) {
+        get().removeRecording(trackId);
+      }
     },
 
     removeRecording: (trackId) => {
       const s = get();
       revoke(s.recordings[trackId]);
       const recordings = { ...s.recordings };
-      delete recordings[trackId];
-      set({ recordings, spotlightTrackId: s.spotlightTrackId === trackId ? null : s.spotlightTrackId });
-      patchMix(trackId, { source: 'midi' });
+      const others = [...(s.otherTakes[trackId] ?? [])];
+      const next = others.pop();
+      if (next) recordings[trackId] = next;
+      else delete recordings[trackId];
+      set({
+        recordings,
+        otherTakes: { ...s.otherTakes, [trackId]: others },
+        spotlightTrackId: s.spotlightTrackId === trackId && !next ? null : s.spotlightTrackId,
+      });
+      if (!next) patchMix(trackId, { source: 'midi' });
+    },
+
+    clearTakes: () => {
+      const s = get();
+      for (const r of Object.values(s.recordings)) revoke(r);
+      for (const list of Object.values(s.otherTakes)) for (const r of list) revoke(r);
+      const mixes = Object.fromEntries(Object.entries(s.mixes).map(([k, v]) => [k, { ...v, source: 'midi' as const }]));
+      set({ recordings: {}, otherTakes: {}, mixes, spotlightTrackId: null });
     },
 
     setSpotlight: (spotlightTrackId) => set({ spotlightTrackId }),
@@ -124,17 +190,24 @@ useEditor.subscribe((state, prev) => {
   const alive = new Set(state.project.tracks.map((t) => t.id));
   const m = useMixer.getState();
   const goneRecs = Object.keys(m.recordings).filter((id) => !alive.has(id));
+  const goneOthers = Object.keys(m.otherTakes).filter((id) => !alive.has(id));
   const goneMixes = Object.keys(m.mixes).filter((id) => !alive.has(id));
-  if (!goneRecs.length && !goneMixes.length) return;
+  if (!goneRecs.length && !goneOthers.length && !goneMixes.length) return;
   const recordings = { ...m.recordings };
   for (const id of goneRecs) {
     revoke(recordings[id]);
     delete recordings[id];
   }
+  const otherTakes = { ...m.otherTakes };
+  for (const id of goneOthers) {
+    for (const r of otherTakes[id]) revoke(r);
+    delete otherTakes[id];
+  }
   const mixes = { ...m.mixes };
   for (const id of goneMixes) delete mixes[id];
   useMixer.setState({
     recordings,
+    otherTakes,
     mixes,
     spotlightTrackId: m.spotlightTrackId && alive.has(m.spotlightTrackId) ? m.spotlightTrackId : null,
   });
@@ -144,6 +217,17 @@ useEditor.subscribe((state, prev) => {
  * Whether a voice is heard, given the playback mode and Solo / Mute buttons.
  * The voice being recorded is always silent so the singer is not doubled.
  */
+/** Every take of a voice, oldest first, with the one in use marked. */
+export function takesOf(
+  s: Pick<MixerState, 'recordings' | 'otherTakes'>,
+  trackId: string,
+): { rec: VoiceRecording; inUse: boolean }[] {
+  const cur = s.recordings[trackId];
+  const all = [...(s.otherTakes[trackId] ?? []).map((rec) => ({ rec, inUse: false }))];
+  if (cur) all.push({ rec: cur, inUse: true });
+  return all.sort((a, b) => a.rec.createdAt - b.rec.createdAt);
+}
+
 export function isAudible(
   trackId: string,
   s: Pick<MixerState, 'mixes' | 'mode' | 'recordingTrackId'>,

@@ -63,6 +63,48 @@ export interface CorrectionStats {
   meanTimingErrorMs: number;
 }
 
+/* ------------------------------------------------------------------ */
+/* Take scoring                                                        */
+/* ------------------------------------------------------------------ */
+
+/** Result of grading one note of a take against the score. */
+export interface ScoredNote {
+  /** Written bar (index into project measures). */
+  measure: number;
+  /** Seconds in take time. */
+  start: number;
+  end: number;
+  midi: number;
+  /** 0..1 share of the note sung in tune; null when the voice has no pitch (samulnori). */
+  pitch: number | null;
+  /** 0..1 onset accuracy. */
+  timing: number;
+  /** Sung minus written pitch, semitones (octave-folded); null when nothing was sung. */
+  deviation: number | null;
+  /** Sung minus written onset, seconds; null when no onset was found. */
+  onsetError: number | null;
+}
+
+export interface TakeScore {
+  recordingId: string;
+  /** Signature of the take / notes the score was computed for. */
+  key: string;
+  /** Duration-weighted pitch accuracy, 0..100 (null for unpitched voices). */
+  pitchPct: number | null;
+  /** Onset accuracy, 0..100. */
+  timingPct: number;
+  /** Overall grade 0..100: 75 % pitch + 25 % timing, or timing alone without pitch. */
+  totalPct: number;
+  notes: ScoredNote[];
+  /** Per written bar: overall 0..1, or absent when the bar had no scored notes. */
+  measures: Record<number, number>;
+}
+
+export type ScoreJob =
+  | { status: 'running'; progress: number; key: string }
+  | { status: 'done'; key: string; result: TakeScore }
+  | { status: 'error'; key: string; error: string };
+
 export type JobStatus = 'idle' | 'queued' | 'running' | 'done' | 'error';
 
 export interface CorrectionJob {

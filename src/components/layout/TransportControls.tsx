@@ -27,7 +27,7 @@ const STATUS: Record<string, string> = {
 
 const keep = (e: React.MouseEvent) => e.preventDefault();
 
-function Segmented<T extends string>({
+export function Segmented<T extends string>({
   value,
   options,
   onChange,
@@ -87,6 +87,16 @@ export function restartPlayback() {
   if (transport === 'saving' || transport === 'starting') return;
   if (transport !== 'stopped') engine.halt();
   if (useMixer.getState().transport === 'stopped') startPlayback();
+}
+
+/**
+ * Phone screen: a bar was tapped. While playing, play on from that bar; while paused,
+ * drop the paused point so the next Play starts at that bar.
+ */
+export function jumpToCursorBar() {
+  const s = useMixer.getState();
+  if (s.transport === 'playing') restartPlayback();
+  else if (s.transport === 'stopped' && s.pausedSec !== null) engine.halt();
 }
 
 /** Header transport. Subscribes only to transport-level mixer state. */

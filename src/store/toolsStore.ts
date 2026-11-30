@@ -4,6 +4,7 @@ import {
   DEFAULT_LEVEL,
   type CorrectionJob,
   type LevelSettings,
+  type ScoreJob,
   type TakeLevel,
   type VoiceCorrectionSettings,
 } from '../types/dsp';
@@ -20,9 +21,14 @@ interface ToolsState {
   corrections: Record<string, VoiceCorrectionSettings>;
   levels: Record<string, TakeLevel>;
   jobs: Record<string, CorrectionJob>;
+  /** Take grading against the score, keyed by VoiceTrack.id. */
+  scores: Record<string, ScoreJob>;
+  /** Tint each bar of the staff by the grade of the voice's take. */
+  showScoreOnStaff: boolean;
 
   setLevel: (patch: Partial<LevelSettings>) => void;
   setCorrection: (trackId: string, patch: Partial<VoiceCorrectionSettings>) => void;
+  setShowScoreOnStaff: (on: boolean) => void;
 }
 
 export function correctionOf(s: Pick<ToolsState, 'corrections'>, trackId: string): VoiceCorrectionSettings {
@@ -34,7 +40,10 @@ export const useTools = create<ToolsState>()((set) => ({
   corrections: {},
   levels: {},
   jobs: {},
+  scores: {},
+  showScoreOnStaff: true,
 
+  setShowScoreOnStaff: (on) => set({ showScoreOnStaff: on }),
   setLevel: (patch) => set((s) => ({ level: { ...s.level, ...patch } })),
   setCorrection: (trackId, patch) =>
     set((s) => {
@@ -62,8 +71,9 @@ function prune() {
   const corrections = keep(s.corrections, (id) => alive.has(id));
   const levels = keep(s.levels, (id, v) => recs[id]?.id === v.recordingId);
   const jobs = keep(s.jobs, (id) => !!recs[id]);
-  if (corrections !== s.corrections || levels !== s.levels || jobs !== s.jobs) {
-    useTools.setState({ corrections, levels, jobs });
+  const scores = keep(s.scores, (id) => !!recs[id]);
+  if (corrections !== s.corrections || levels !== s.levels || jobs !== s.jobs || scores !== s.scores) {
+    useTools.setState({ corrections, levels, jobs, scores });
   }
 }
 

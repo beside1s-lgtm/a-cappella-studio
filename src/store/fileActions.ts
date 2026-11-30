@@ -11,7 +11,7 @@ export function saveProjectFile(): void {
   setStatus(t('Project file downloaded'), 'info');
 }
 
-const OPEN_ACCEPT = '.json,application/json,.mid,.midi,.musicxml,.xml,.mxl,audio/midi,audio/x-midi';
+const OPEN_ACCEPT = '.json,application/json,.mid,.midi,.musicxml,.xml,.mxl,audio/midi,audio/x-midi,.pdf,application/pdf';
 
 function pickAnyFile(): Promise<File | null> {
   return new Promise((resolve) => {

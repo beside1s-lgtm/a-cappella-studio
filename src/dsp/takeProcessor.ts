@@ -5,7 +5,9 @@ import { engine } from '../audio/engine';
 import { buildTimeline } from '../audio/timeline';
 import { getAudioContext } from '../audio/context';
 import { recordingAlignSec, type VoiceRecording } from '../types/playback';
-import type { CorrectionJob } from '../types/dsp';
+import type { CorrectionJob, ScoreJob, ScoredNote, TakeScore } from '../types/dsp';
+import type { ScoreNoteInput } from './score';
+import { isSamulPreset } from '../samulnori/strokes';
 import { JobCancelled, monoOf, runJob } from './client';
 import { processedCache } from './processedCache';
 import type { CorrectNote } from './correct';
@@ -41,6 +43,106 @@ function notesFor(trackId: string, rec: VoiceRecording): CorrectNote[] {
   const align = recordingAlignSec(rec);
   const track = tl.tracks.find((t) => t.trackId === trackId);
   return (track?.notes ?? []).map((n) => ({ start: n.start - align, end: n.start + n.dur - align, midi: n.midi }));
+}
+
+/**
+ * Score notes from where the take began to the end of the song, with the
+ * written bar each one belongs to (repeats play a bar more than once).
+ */
+function scoreNotesFor(trackId: string, rec: VoiceRecording): ScoreNoteInput[] {
+  const tl = buildTimeline(useEditor.getState().project);
+  const align = recordingAlignSec(rec);
+  const track = tl.tracks.find((t) => t.trackId === trackId);
+  const slots = tl.slots;
+  let si = 0;
+  const out: ScoreNoteInput[] = [];
+  const sorted = [...(track?.notes ?? [])].sort((a, b) => a.start - b.start);
+  for (const n of sorted) {
+    while (si + 1 < slots.length && slots[si].end <= n.start + 1e-6) si++;
+    if (n.dur < 0.04 || n.start - align < -0.1) continue;
+    out.push({ start: n.start - align, end: n.start + n.dur - align, midi: n.midi, measure: slots[si]?.measure ?? 0 });
+  }
+  return out;
+}
+
+function summarise(rec: VoiceRecording, key: string, notes: ScoredNote[], pitched: boolean): TakeScore {
+  let w = 0;
+  let pw = 0;
+  let tw = 0;
+  const bars = new Map<number, { w: number; v: number }>();
+  for (const n of notes) {
+    const d = n.end - n.start;
+    w += d;
+    pw += d * (n.pitch ?? 0);
+    tw += n.timing;
+    const v = pitched ? 0.75 * (n.pitch ?? 0) + 0.25 * n.timing : n.timing;
+    const b = bars.get(n.measure) ?? { w: 0, v: 0 };
+    b.w += d;
+    b.v += d * v;
+    bars.set(n.measure, b);
+  }
+  const pitchPct = pitched ? (w > 0 ? (pw / w) * 100 : 0) : null;
+  const timingPct = notes.length ? (tw / notes.length) * 100 : 0;
+  const totalPct = pitchPct === null ? timingPct : 0.75 * pitchPct + 0.25 * timingPct;
+  const measures: Record<number, number> = {};
+  for (const [m, b] of bars) if (b.w > 0) measures[m] = b.v / b.w;
+  return { recordingId: rec.id, key, pitchPct, timingPct, totalPct, notes, measures };
+}
+
+const scoring = new Map<string, Running>();
+
+function setScore(trackId: string, job: ScoreJob | null) {
+  useTools.setState((s) => {
+    const scores = { ...s.scores };
+    if (job) scores[trackId] = job;
+    else delete scores[trackId];
+    return { scores };
+  });
+}
+
+async function ensureScore(trackId: string, rec: VoiceRecording) {
+  const track = useEditor.getState().project.tracks.find((t) => t.id === trackId);
+  if (!track) return;
+  const pitched = !isSamulPreset(track.preset);
+  const notes = scoreNotesFor(trackId, rec);
+  const key = [
+    rec.id,
+    rec.offsetMs,
+    pitched ? 'p' : 'r',
+    hash(notes.map((n) => `${n.start.toFixed(3)}:${n.end.toFixed(3)}:${n.midi}:${n.measure}`).join(',')),
+  ].join('|');
+  if (useTools.getState().scores[trackId]?.key === key || scoring.get(trackId)?.key === key) return;
+
+  scoring.get(trackId)?.cancel();
+  let cancelled = false;
+  let cancelJob = () => undefined as void;
+  scoring.set(trackId, {
+    key,
+    cancel: () => {
+      cancelled = true;
+      cancelJob();
+    },
+  });
+  setScore(trackId, { status: 'running', progress: 0, key });
+  try {
+    if (!notes.length) throw new Error(tr('This voice has no score notes after the point where the take began'));
+    const buf = await engine.decodeTake(rec);
+    if (cancelled) return;
+    if (!buf) throw new Error(tr('The take could not be decoded'));
+    const handle = runJob({ kind: 'score', pcm: monoOf(buf), sampleRate: buf.sampleRate, notes, pitched }, (stage, v) => {
+      if (cancelled) return;
+      setScore(trackId, { status: 'running', progress: stage === 'Analysing take' ? v * 0.95 : 0.95, key });
+    });
+    cancelJob = handle.cancel;
+    const r = await handle.promise;
+    if (cancelled) return;
+    setScore(trackId, { status: 'done', key, result: summarise(rec, key, r.notes, pitched) });
+  } catch (err) {
+    if (cancelled || err instanceof JobCancelled) return;
+    setScore(trackId, { status: 'error', key, error: (err as Error).message });
+  } finally {
+    if (scoring.get(trackId)?.key === key && !cancelled) scoring.delete(trackId);
+  }
 }
 
 function hash(text: string): string {
@@ -140,15 +242,18 @@ function sweep() {
   for (const id of processedCache.keys()) {
     if (processedCache.get(id)?.recordingId !== recs[id]?.id) processedCache.delete(id);
   }
-  for (const [id, job] of corrections) {
-    if (!recs[id]) {
-      job.cancel();
-      corrections.delete(id);
+  for (const jobs of [corrections, scoring]) {
+    for (const [id, job] of jobs) {
+      if (!recs[id]) {
+        job.cancel();
+        jobs.delete(id);
+      }
     }
   }
   for (const [trackId, rec] of Object.entries(recs)) {
     void ensureLevel(trackId, rec);
     void ensureCorrection(trackId, rec);
+    void ensureScore(trackId, rec);
   }
 }
 
@@ -173,6 +278,13 @@ useEditor.subscribe((s, prev) => {
     if (Object.keys(useMixer.getState().recordings).length) schedule(800);
   }
 });
+
+export function retryScore(trackId: string) {
+  const rec = useMixer.getState().recordings[trackId];
+  if (!rec) return;
+  setScore(trackId, null);
+  void ensureScore(trackId, rec);
+}
 
 export function retryCorrection(trackId: string) {
   const rec = useMixer.getState().recordings[trackId];

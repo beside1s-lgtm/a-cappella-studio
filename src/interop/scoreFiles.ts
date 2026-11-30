@@ -23,7 +23,8 @@ export function downloadMusicXml() {
   );
 }
 
-export const SCORE_IMPORT_ACCEPT = '.mid,.midi,.musicxml,.xml,.mxl,audio/midi,audio/x-midi';
+// PDF is accepted only so picking one explains how to convert it (no in-app music recognition).
+export const SCORE_IMPORT_ACCEPT = '.mid,.midi,.musicxml,.xml,.mxl,audio/midi,audio/x-midi,.pdf,application/pdf';
 
 export interface ScoreImport {
   project: ScoreProject;
@@ -35,6 +36,9 @@ export async function readScoreFile(file: File): Promise<ScoreImport> {
   const name = file.name.toLowerCase();
   const buf = await file.arrayBuffer();
   const bytes = new Uint8Array(buf);
+  if (name.endsWith('.pdf') || String.fromCharCode(...bytes.subarray(0, 4)) === '%PDF') {
+    throw new Error(tr('A PDF cannot be opened directly. Convert it to MusicXML (.musicxml/.mxl) with MuseScore 4 or Audiveris, then import that file.'));
+  }
   const isMidi = /\.(mid|midi)$/.test(name) || String.fromCharCode(...bytes.subarray(0, 4)) === 'MThd';
   if (isMidi) {
     const imported = importMidi(bytes, file.name);

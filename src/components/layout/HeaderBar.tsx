@@ -6,7 +6,6 @@ import { KEY_OPTIONS } from '../../lib/music';
 import type { KeySignature, ProjectMode, TimeSignature } from '../../types/score';
 import {
   ChevronDownIcon,
-  CloudIcon,
   DownloadIcon,
   FileIcon,
   FolderIcon,
@@ -22,13 +21,10 @@ import { SAMUL_FRAMES } from '../../lib/factory';
 import { defaultGroups } from '../../samulnori/grid';
 import { TransportControls } from './TransportControls';
 import { LANGUAGES, useLang, useT, type Lang } from '../../i18n';
-import { inviteFromLocation } from '../../storage/folderLink';
-import { resumeTeamFolderIfLinked } from '../../storage/autostart';
+import { TeamButtons } from '../team/TeamButtons';
 
 // Export code (encoders, MIDI / MusicXML, bundles) loads on first use.
 const ExportDialog = lazy(() => import('../export/ExportDialog').then((m) => ({ default: m.ExportDialog })));
-// Team folder (shared Drive folder per song) also loads on first use.
-const TeamFolderDialog = lazy(() => import('../team/TeamFolderDialog').then((m) => ({ default: m.TeamFolderDialog })));
 
 const TIME_OPTIONS: TimeSignature[] = [
   { beats: 2, beatValue: 4 },
@@ -117,15 +113,6 @@ const FileControls = memo(function FileControls() {
   const t = useT();
   const [exportOpen, setExportOpen] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
-  const [team, setTeam] = useState<{ invite: string } | null>(null);
-  useEffect(() => {
-    // An invite link (#team=...) opens the team folder dialog; otherwise a linked song syncs quietly.
-    const invite = inviteFromLocation();
-    if (invite) {
-      history.replaceState(null, '', location.pathname + location.search);
-      setTeam({ invite });
-    } else resumeTeamFolderIfLinked();
-  }, []);
   return (
     <div className="hdr-files flex flex-wrap items-center gap-1">
       <button type="button" onMouseDown={keep} onClick={() => setNewOpen(true)} className={toolBtn} title={t('New project')}>
@@ -145,7 +132,7 @@ const FileControls = memo(function FileControls() {
         onMouseDown={keep}
         onClick={() => setExportOpen(true)}
         className={toolBtn}
-        title={t('Export stems (WAV), MIDI or MusicXML, and share project bundles')}
+        title={t('Export the finished song, stems (WAV), MIDI or MusicXML, and share project bundles')}
         aria-label={t('Export')}
       >
         <ShareIcon size={14} />
@@ -155,21 +142,7 @@ const FileControls = memo(function FileControls() {
           <ExportDialog onClose={() => setExportOpen(false)} />
         </Suspense>
       )}
-      <button
-        type="button"
-        onMouseDown={keep}
-        onClick={() => setTeam({ invite: '' })}
-        className={toolBtn}
-        title={t('Team folder: share recordings per voice through a Drive folder')}
-      >
-        <CloudIcon size={14} />
-        <span className="hdr-label">{t('Team folder')}</span>
-      </button>
-      {team && (
-        <Suspense fallback={null}>
-          <TeamFolderDialog initialInput={team.invite} onClose={() => setTeam(null)} />
-        </Suspense>
-      )}
+      <TeamButtons btnClass={toolBtn} labelClass="hdr-label" />
       <div className="mx-1 h-6 w-px bg-slate-700" />
       <button
         type="button"

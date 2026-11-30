@@ -52,21 +52,28 @@ async function waitForCorrection(trackId: string, recId: string): Promise<boolea
   return false;
 }
 
-export async function renderStem(trackId: string, index: number, opts: StemOptions, progress?: Progress): Promise<StemResult | null> {
-  const rec: VoiceRecording | undefined = useMixer.getState().recordings[trackId];
-  const track = useEditor.getState().project.tracks.find((t) => t.id === trackId);
-  if (!rec || !track) return null;
-  const notes: string[] = [];
-  progress?.(tr('{name}: decoding', { name: track.name }), 0.05);
+/**
+ * A voice's take as it should be heard: the original, or (processed) the
+ * corrected audio and the auto-level gain where those are on. Notes describe
+ * what was applied.
+ */
+export async function takeAudio(
+  trackId: string,
+  rec: VoiceRecording,
+  name: string,
+  version: StemVersion,
+  notes: string[],
+  progress?: Progress,
+): Promise<{ source: AudioBuffer; gain: number }> {
+  progress?.(tr('{name}: decoding', { name }), 0.05);
   let source = await engine.decodeTake(rec);
-  if (!source) throw new Error(tr('{name}: the take could not be decoded', { name: track.name }));
+  if (!source) throw new Error(tr('{name}: the take could not be decoded', { name }));
   let gain = 1;
-
-  if (opts.version === 'processed') {
+  if (version === 'processed') {
     const tools = useTools.getState();
     const corr = correctionOf(tools, trackId);
     if (corr.enabled && (corr.pitchStrength > 0 || corr.timingStrength > 0)) {
-      progress?.(tr('{name}: waiting for correction', { name: track.name }), 0.1);
+      progress?.(tr('{name}: waiting for correction', { name }), 0.1);
       if (await waitForCorrection(trackId, rec.id)) {
         source = processedCache.get(trackId)!.buffer;
         notes.push(tr('pitch {p}%, timing {t}%', { p: Math.round(corr.pitchStrength * 100), t: Math.round(corr.timingStrength * 100) }));
@@ -81,6 +88,15 @@ export async function renderStem(trackId: string, index: number, opts: StemOptio
       notes.push(tr('level {db} dB', { db: `${db >= 0 ? '+' : ''}${db.toFixed(1)}` }));
     }
   }
+  return { source, gain };
+}
+
+export async function renderStem(trackId: string, index: number, opts: StemOptions, progress?: Progress): Promise<StemResult | null> {
+  const rec: VoiceRecording | undefined = useMixer.getState().recordings[trackId];
+  const track = useEditor.getState().project.tracks.find((t) => t.id === trackId);
+  if (!rec || !track) return null;
+  const notes: string[] = [];
+  const { source, gain } = await takeAudio(trackId, rec, track.name, opts.version, notes, progress);
 
   const align = recordingAlignSec(rec);
   const sr = opts.sampleRate;

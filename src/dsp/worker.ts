@@ -9,6 +9,7 @@ import { stereoFocus } from './vocal';
 import { midiToHz } from './math';
 import { measureLevel } from './level';
 import { correctTake } from './correct';
+import { scoreTake } from './score';
 import { generateHarmony, suggestChords } from '../harmony/generate';
 import type { WorkerJob, WorkerReply } from './protocol';
 
@@ -74,6 +75,11 @@ ctx.onmessage = (ev: MessageEvent<WorkerJob>) => {
           progress,
         );
         post({ type: 'done', result: { kind: 'correct', data, stats } }, [data.buffer as ArrayBuffer]);
+        break;
+      }
+      case 'score': {
+        const notes = scoreTake(job.pcm, job.sampleRate, job.notes, job.pitched, progress);
+        post({ type: 'done', result: { kind: 'score', notes } });
         break;
       }
       case 'harmony': {

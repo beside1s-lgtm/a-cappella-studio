@@ -1,5 +1,5 @@
 import { useEditor } from '../store/projectStore';
-import { useMixer } from '../store/mixerStore';
+import { takesOf, useMixer } from '../store/mixerStore';
 import { useTools } from '../store/toolsStore';
 import { engine } from '../audio/engine';
 import { uid } from '../lib/factory';
@@ -40,6 +40,10 @@ interface ManifestRecording {
   latencyMs: number;
   offsetMs: number;
   createdAt: number;
+  /** false for an earlier take kept for choosing (missing in older bundles = in use). */
+  inUse?: boolean;
+  label?: string;
+  origin?: string;
 }
 
 interface Manifest {
@@ -72,27 +76,32 @@ export async function buildBundle(progress?: Progress): Promise<{ blob: Blob; fi
   const entries: ZipEntryInput[] = [];
   const recordings: ManifestRecording[] = [];
   project.tracks.forEach((t, i) => {
-    const rec = m.recordings[t.id];
-    if (!rec) return;
-    const base = `media/${String(i + 1).padStart(2, '0')}_${safeName(t.name, 'voice')}`;
-    const audioPath = `${base}_audio.${extFor(rec.audioMimeType, 'webm')}`;
-    entries.push({ name: audioPath, data: rec.audioBlob });
-    let video: ManifestRecording['video'];
-    if (rec.videoBlob) {
-      const mime = rec.videoMimeType ?? rec.videoBlob.type ?? 'video/webm';
-      video = { path: `${base}_video.${extFor(mime, 'webm')}`, mimeType: mime };
-      entries.push({ name: video.path, data: rec.videoBlob });
-    }
-    recordings.push({
-      trackId: t.id,
-      kind: rec.kind,
-      audio: { path: audioPath, mimeType: rec.audioMimeType },
-      video,
-      durationSec: rec.durationSec,
-      startSongSec: rec.startSongSec,
-      latencyMs: rec.latencyMs,
-      offsetMs: rec.offsetMs,
-      createdAt: rec.createdAt,
+    // The take in use goes last, so an older app (which keeps the last take of a voice) uses it too.
+    const takes = takesOf(m, t.id).sort((a, b) => Number(a.inUse) - Number(b.inUse));
+    takes.forEach(({ rec, inUse }, k) => {
+      const base = `media/${String(i + 1).padStart(2, '0')}_${safeName(t.name, 'voice')}${takes.length > 1 ? `_take${k + 1}` : ''}`;
+      const audioPath = `${base}_audio.${extFor(rec.audioMimeType, 'webm')}`;
+      entries.push({ name: audioPath, data: rec.audioBlob });
+      let video: ManifestRecording['video'];
+      if (rec.videoBlob) {
+        const mime = rec.videoMimeType ?? rec.videoBlob.type ?? 'video/webm';
+        video = { path: `${base}_video.${extFor(mime, 'webm')}`, mimeType: mime };
+        entries.push({ name: video.path, data: rec.videoBlob });
+      }
+      recordings.push({
+        trackId: t.id,
+        kind: rec.kind,
+        audio: { path: audioPath, mimeType: rec.audioMimeType },
+        video,
+        durationSec: rec.durationSec,
+        startSongSec: rec.startSongSec,
+        latencyMs: rec.latencyMs,
+        offsetMs: rec.offsetMs,
+        createdAt: rec.createdAt,
+        inUse,
+        label: rec.label,
+        origin: rec.origin,
+      });
     });
   });
   const alive = new Set(project.tracks.map((t) => t.id));
@@ -180,12 +189,13 @@ export async function openBundle(file: File): Promise<OpenedBundle> {
     apply: async (progress) => {
       // Stop the transport and release every current take (object URLs included) first.
       engine.halt();
-      const mixer = useMixer.getState();
-      for (const id of Object.keys(mixer.recordings)) useMixer.getState().removeRecording(id);
+      useMixer.getState().clearTakes();
       useEditor.getState().loadProject(project, tr('Opened bundle {file} (Ctrl+Z returns to the score only)', { file: file.name }));
 
       let done = 0;
-      for (const r of recs) {
+      // Kept takes first, the one in use last: each new take becomes the one in use.
+      const ordered = [...recs].sort((a, b) => Number(a.inUse !== false) - Number(b.inUse !== false) || numOr(a.createdAt, 0) - numOr(b.createdAt, 0));
+      for (const r of ordered) {
         progress?.(tr('Loading takes'), done / Math.max(1, recs.length));
         const audioBytes = await byName.get(r.audio.path)!.read();
         const audioBlob = new Blob([audioBytes as Uint8Array<ArrayBuffer>], { type: r.audio.mimeType || 'audio/webm' });
@@ -208,6 +218,8 @@ export async function openBundle(file: File): Promise<OpenedBundle> {
           latencyMs: numOr(r.latencyMs, 0),
           offsetMs: Math.max(-SYNC_OFFSET_LIMIT_MS, Math.min(SYNC_OFFSET_LIMIT_MS, Math.round(numOr(r.offsetMs, 0)))),
           createdAt: numOr(r.createdAt, Date.now()),
+          label: typeof r.label === 'string' && r.label ? r.label.slice(0, 60) : undefined,
+          origin: typeof r.origin === 'string' && r.origin ? r.origin.slice(0, 120) : undefined,
         };
         useMixer.getState().putRecording(rec);
         done++;

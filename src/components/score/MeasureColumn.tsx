@@ -7,6 +7,8 @@ import { COLUMN_TOP_PAD, TRACK_HEIGHT } from './layout';
 import { sameHairpin } from '../../lib/dynamics';
 import { columnRegistry } from './columnRegistry';
 import { sameRepeatView, type BarRepeatView } from './drawRepeats';
+import { PLAYER_ONLY } from '../../mobile/playerMode';
+import { jumpToCursorBar } from '../layout/TransportControls';
 
 interface Props {
   tracks: TrackRenderInput[];
@@ -104,6 +106,11 @@ function MeasureColumnImpl(props: Props) {
   const onMouseDown = (ev: React.MouseEvent) => {
     const loc = locate(ev);
     if (!loc) return;
+    // Playback-only screen: a tap picks the voice and the bar to play from, nothing else.
+    if (PLAYER_ONLY) {
+      useEditor.getState().setCursor(loc.trackId, measureIndex, 0);
+      return jumpToCursorBar();
+    }
     useEditor.getState().setCursor(loc.trackId, measureIndex, loc.index);
     drag = null;
     const hit = hitRef.current;
@@ -131,6 +138,7 @@ function MeasureColumnImpl(props: Props) {
   };
 
   const onDoubleClick = (ev: React.MouseEvent) => {
+    if (PLAYER_ONLY) return;
     const loc = locate(ev);
     if (!loc) return;
     const s = useEditor.getState();

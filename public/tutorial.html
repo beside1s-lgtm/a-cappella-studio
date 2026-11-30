@@ -1,0 +1,3635 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>School Score Studio — 인터랙티브 사용 가이드</title>
+  <style>
+    :root {
+      --bg-stage: #0F172A;
+      --bg-panel: #1E293B;
+      --bg-card: #131D33;
+      --bg-input: #0B1222;
+      --paper: #FAF9F6;
+      --paper-border: #E2DFD5;
+      --ink: #1E293B;
+      --text: #E2E8F0;
+      --text-muted: #94A3B8;
+      --text-dim: #64748B;
+      --border: #334155;
+      --border-soft: #1E293B;
+      --blue: #3B82F6;
+      --blue-soft: rgba(59, 130, 246, 0.16);
+      --emerald: #10B981;
+      --emerald-soft: rgba(16, 185, 129, 0.16);
+      --amber: #F59E0B;
+      --amber-soft: rgba(245, 158, 11, 0.16);
+      --red: #EF4444;
+      --red-soft: rgba(239, 68, 68, 0.16);
+      --radius: 12px;
+      --radius-sm: 8px;
+      --font-sans: Inter, "Segoe UI", "Malgun Gothic", system-ui, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --font-serif: Georgia, "Times New Roman", serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg-stage);
+      color: var(--text);
+      line-height: 1.55;
+      word-break: keep-all;
+      overflow-wrap: break-word;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select {
+      font: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    kbd {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 1.4em;
+      padding: 0.1em 0.42em;
+      border-radius: 4px;
+      border: 1px solid #475569;
+      background: #0B1222;
+      font-family: var(--font-mono);
+      font-size: 0.78em;
+      color: #CBD5E1;
+      line-height: 1.3;
+    }
+
+    /* Sticky Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      border-bottom: 1px solid var(--border-soft);
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(10px);
+    }
+
+    .topbar-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0.75rem 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem 1rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      min-width: 210px;
+      text-decoration: none;
+      color: inherit;
+    }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #2563EB, #1D4ED8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 2px 10px rgba(37, 99, 235, 0.35);
+    }
+
+    .brand-title {
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: #F8FAFC;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-sub {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .topbar-actions {
+      margin-left: auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .progress-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.35rem 0.75rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .progress-bar-mini {
+      width: 56px;
+      height: 6px;
+      border-radius: 999px;
+      background: #0B1222;
+      overflow: hidden;
+    }
+
+    .progress-bar-mini > span {
+      display: block;
+      height: 100%;
+      width: 0%;
+      background: var(--emerald);
+      transition: width 0.25s ease;
+    }
+
+    .launch-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.42rem 0.9rem;
+      border-radius: 8px;
+      border: 1px solid #2563EB;
+      background: #2563EB;
+      color: #FFFFFF;
+      font-size: 0.82rem;
+      font-weight: 600;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background 0.15s ease;
+    }
+
+    .launch-btn:hover {
+      background: #1D4ED8;
+    }
+
+    /* Filter Navigation */
+    .filter-bar {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 1.25rem 0.7rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+
+    @media (max-width: 768px) {
+      .topbar-inner {
+        padding: 0.55rem 1rem;
+        gap: 0.5rem;
+      }
+      .filter-bar {
+        padding: 0 1rem 0.55rem;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+      }
+      .filter-bar::-webkit-scrollbar {
+        display: none;
+      }
+      .hero {
+        padding: 1.1rem;
+      }
+      .hero-eyebrow {
+        font-size: 0.69rem;
+        padding: 0.2rem 0.52rem;
+      }
+    }
+
+    .filter-pill {
+      padding: 0.32rem 0.72rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      font-weight: 500;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+
+    .filter-pill:hover {
+      border-color: #64748B;
+      color: #F1F5F9;
+    }
+
+    .filter-pill.active {
+      border-color: var(--blue);
+      background: var(--blue-soft);
+      color: #BFDBFE;
+      font-weight: 600;
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 1.5rem 1.25rem 4rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    /* Hero */
+    .hero {
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: radial-gradient(circle at top right, rgba(37, 99, 235, 0.14), transparent 55%), var(--bg-card);
+      padding: 1.5rem;
+      display: grid;
+      grid-template-columns: minmax(260px, 1.1fr) minmax(280px, 1fr);
+      gap: 1.5rem;
+      align-items: center;
+    }
+
+    @media (max-width: 900px) {
+      .hero {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.22rem 0.6rem;
+      border-radius: 999px;
+      border: 1px solid rgba(59, 130, 246, 0.4);
+      background: var(--blue-soft);
+      color: #93C5FD;
+      font-size: 0.74rem;
+      font-weight: 600;
+      margin-bottom: 0.75rem;
+    }
+
+    .hero h1 {
+      margin: 0 0 0.65rem;
+      font-size: clamp(1.35rem, 2.3vw, 1.85rem);
+      line-height: 1.28;
+      color: #F8FAFC;
+      letter-spacing: -0.02em;
+    }
+
+    .hero p {
+      margin: 0 0 1rem;
+      color: var(--text-muted);
+      font-size: 0.92rem;
+    }
+
+    .hero-highlights {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .hero-tag {
+      padding: 0.28rem 0.62rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      font-size: 0.76rem;
+      color: #CBD5E1;
+    }
+
+    /* Mode Switcher Widget inside Hero */
+    .mode-box {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--bg-input);
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.8rem;
+    }
+
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.45rem;
+    }
+
+    .mode-tab {
+      padding: 0.55rem 0.5rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      text-align: left;
+      transition: all 0.15s ease;
+      min-width: 0;
+    }
+
+    .mode-tab:hover {
+      border-color: #64748B;
+    }
+
+    .mode-tab.active {
+      border-color: var(--blue);
+      background: var(--blue-soft);
+    }
+
+    .mode-tab-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #F8FAFC;
+    }
+
+    .mode-tab-sub {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      margin-top: 0.15rem;
+    }
+
+    .mode-preview {
+      border: 1px solid var(--border-soft);
+      border-radius: 8px;
+      background: var(--bg-card);
+      padding: 0.85rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+
+    .mode-preview-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .mode-preview-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #F8FAFC;
+    }
+
+    .mode-parts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+
+    .part-chip {
+      padding: 0.18rem 0.5rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      font-size: 0.72rem;
+      color: #CBD5E1;
+    }
+
+    .mode-meta {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    /* Catalog Section Cards */
+    .catalog-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.4rem;
+    }
+
+    .catalog-card {
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: var(--bg-card);
+      overflow: hidden;
+      transition: border-color 0.2s ease;
+    }
+
+    .catalog-card[data-hidden="true"] {
+      display: none;
+    }
+
+    .catalog-card.tried {
+      border-color: rgba(16, 185, 129, 0.5);
+    }
+
+    .card-header {
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border-soft);
+      background: rgba(30, 41, 59, 0.45);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.65rem 1rem;
+    }
+
+    .card-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.2rem 0.55rem;
+      border-radius: 6px;
+      border: 1px solid rgba(59, 130, 246, 0.45);
+      background: var(--blue-soft);
+      color: #93C5FD;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .card-title-group {
+      min-width: 180px;
+      flex: 1;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #F8FAFC;
+    }
+
+    .card-subtitle {
+      margin: 0.15rem 0 0;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .tried-badge {
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-dim);
+      white-space: nowrap;
+    }
+
+    .catalog-card.tried .tried-badge {
+      border-color: rgba(16, 185, 129, 0.5);
+      background: var(--emerald-soft);
+      color: #6EE7B7;
+    }
+
+    .card-body {
+      padding: 1.25rem;
+      display: grid;
+      grid-template-columns: minmax(250px, 0.85fr) minmax(300px, 1.35fr);
+      gap: 1.25rem;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      .card-body {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .guide-col {
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+
+    .guide-block {
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      background: var(--bg-input);
+      padding: 0.85rem 0.95rem;
+    }
+
+    .guide-block h3 {
+      margin: 0 0 0.45rem;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #F1F5F9;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .step-list {
+      margin: 0;
+      padding-left: 1.15rem;
+      font-size: 0.81rem;
+      color: #CBD5E1;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .tip-box {
+      border-left: 3px solid var(--blue);
+      padding: 0.55rem 0.75rem;
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      background: rgba(59, 130, 246, 0.08);
+      font-size: 0.78rem;
+      color: #CBD5E1;
+    }
+
+    .tip-box strong {
+      color: #93C5FD;
+    }
+
+    /* Interactive Lab Panel */
+    .lab-col {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--bg-input);
+      padding: 0.95rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      min-width: 0;
+    }
+
+    .lab-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .lab-label {
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #93C5FD;
+    }
+
+    .lab-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      height: 30px;
+      padding: 0 0.65rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+      color: #E2E8F0;
+      font-size: 0.76rem;
+      font-weight: 500;
+      white-space: nowrap;
+      transition: all 0.12s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      border-color: #64748B;
+      background: #27354A;
+    }
+
+    .btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .btn.on {
+      border-color: var(--blue);
+      background: rgba(37, 99, 235, 0.25);
+      color: #BFDBFE;
+    }
+
+    .btn.primary {
+      border-color: #2563EB;
+      background: #2563EB;
+      color: #FFFFFF;
+      font-weight: 600;
+    }
+
+    .btn.primary:hover:not(:disabled) {
+      background: #1D4ED8;
+    }
+
+    .btn.emerald {
+      border-color: #059669;
+      background: rgba(16, 185, 129, 0.18);
+      color: #6EE7B7;
+    }
+
+    .btn.amber {
+      border-color: #D97706;
+      background: rgba(245, 158, 11, 0.2);
+      color: #FCD34D;
+    }
+
+    .btn.red {
+      border-color: #DC2626;
+      background: rgba(239, 68, 68, 0.2);
+      color: #FCA5A5;
+    }
+
+    .paper-surface {
+      border: 1px solid var(--paper-border);
+      border-radius: 8px;
+      background: var(--paper);
+      color: var(--ink);
+      padding: 0.65rem;
+      overflow-x: auto;
+    }
+
+    .status-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.45rem 0.65rem;
+      border-radius: 6px;
+      border: 1px solid var(--border-soft);
+      background: var(--bg-card);
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    .status-msg.ok {
+      color: #6EE7B7;
+    }
+
+    .status-msg.warn {
+      color: #FCA5A5;
+    }
+
+    /* Card 1: Workspace Anatomy */
+    .anatomy-shell {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #0F172A;
+    }
+
+    .ana-zone {
+      cursor: pointer;
+      transition: all 0.15s ease;
+      position: relative;
+    }
+
+    .ana-header {
+      padding: 0.55rem 0.7rem;
+      border-bottom: 1px solid var(--border-soft);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.4rem;
+      background: #0F172A;
+    }
+
+    .ana-middle {
+      display: grid;
+      grid-template-columns: 150px 1fr;
+      min-height: 155px;
+    }
+
+    @media (max-width: 600px) {
+      .ana-middle {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .ana-sidebar {
+      border-right: 1px solid var(--border-soft);
+      padding: 0.55rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      background: #0F172A;
+    }
+
+    .ana-stage {
+      padding: 0.55rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      background: #0B1222;
+    }
+
+    .ana-footer {
+      border-top: 1px solid var(--border-soft);
+      background: #1E293B;
+      padding: 0.48rem 0.7rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .ana-zone:hover {
+      background: rgba(59, 130, 246, 0.12);
+    }
+
+    .ana-zone.active {
+      outline: 2px solid var(--blue);
+      outline-offset: -2px;
+      background: rgba(59, 130, 246, 0.18);
+    }
+
+    .mini-pill {
+      padding: 0.14rem 0.42rem;
+      border-radius: 4px;
+      border: 1px solid #334155;
+      background: #111827;
+      font-size: 0.68rem;
+      color: #CBD5E1;
+      white-space: nowrap;
+    }
+
+    .ana-detail {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg-card);
+      padding: 0.8rem;
+      font-size: 0.8rem;
+    }
+
+    .ana-detail h4 {
+      margin: 0 0 0.35rem;
+      font-size: 0.88rem;
+      color: #93C5FD;
+    }
+
+    .ana-detail ul {
+      margin: 0.4rem 0 0;
+      padding-left: 1.1rem;
+      color: #CBD5E1;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    /* Card 2: Staff Playground */
+    .staff-canvas-wrap {
+      outline: none;
+      border-radius: 8px;
+      transition: box-shadow 0.15s ease;
+    }
+
+    .staff-canvas-wrap:focus-within,
+    .staff-canvas-wrap.kb-ready {
+      box-shadow: 0 0 0 2px var(--blue);
+    }
+
+    .lyric-row {
+      display: flex;
+      gap: 0.4rem;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .text-input {
+      height: 30px;
+      padding: 0 0.55rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: #F8FAFC;
+      font-size: 0.78rem;
+      outline: none;
+    }
+
+    .text-input:focus {
+      border-color: var(--blue);
+    }
+
+    /* Card 3: Dynamics & Repeats */
+    .dyn-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.4rem;
+    }
+
+    @media (max-width: 520px) {
+      .dyn-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .dyn-btn {
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: var(--bg-card);
+      padding: 0.45rem 0.35rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.15rem;
+      transition: all 0.12s ease;
+    }
+
+    .dyn-btn:hover {
+      border-color: #64748B;
+    }
+
+    .dyn-btn.active {
+      border-color: var(--blue);
+      background: var(--blue-soft);
+    }
+
+    .dyn-sym {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-weight: 700;
+      font-size: 1rem;
+      color: #F8FAFC;
+    }
+
+    .dyn-db {
+      font-family: var(--font-mono);
+      font-size: 0.67rem;
+      color: var(--text-muted);
+    }
+
+    .repeat-bars {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(64px, 1fr));
+      gap: 0.35rem;
+      min-width: 410px;
+    }
+
+    .rbar {
+      border: 1px solid #CBD5E1;
+      border-radius: 6px;
+      background: #FFFFFF;
+      padding: 0.45rem 0.35rem;
+      text-align: center;
+      position: relative;
+      transition: all 0.15s ease;
+    }
+
+    .rbar.playing {
+      border-color: #2563EB;
+      background: #DBEAFE;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.35);
+    }
+
+    .rbar-top {
+      min-height: 18px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: #1D4ED8;
+      font-family: var(--font-serif);
+    }
+
+    .rbar-num {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #0F172A;
+      margin: 0.15rem 0;
+    }
+
+    .rbar-bot {
+      min-height: 16px;
+      font-size: 0.66rem;
+      font-style: italic;
+      color: #475569;
+    }
+
+    /* Card 4: Samulnori Grid */
+    .samul-grid-wrap {
+      overflow-x: auto;
+      padding: 0.7rem;
+      border-radius: 8px;
+      border: 1px solid var(--paper-border);
+      background: var(--paper);
+      color: var(--ink);
+    }
+
+    .samul-row {
+      display: grid;
+      grid-template-columns: 72px repeat(12, minmax(34px, 1fr));
+      align-items: stretch;
+      margin-bottom: 6px;
+      min-width: 490px;
+    }
+
+    .samul-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .samul-inst-name {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: #1E293B;
+      display: flex;
+      align-items: center;
+      padding-right: 0.4rem;
+    }
+
+    .samul-cell {
+      border: 1px dashed #CBD5E1;
+      border-top: 1.5px solid #475569;
+      border-bottom: 1.5px solid #475569;
+      min-height: 44px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      cursor: pointer;
+      user-select: none;
+      background: #FFFFFF;
+      font-size: 0.88rem;
+      font-weight: 600;
+      padding: 2px;
+      transition: background 0.1s ease;
+    }
+
+    .samul-cell.beat-start {
+      border-left: 2px solid #1E293B;
+    }
+
+    .samul-cell.beat-end {
+      border-right: 2px solid #1E293B;
+    }
+
+    .samul-cell.shaded {
+      background: #E2E8F0;
+    }
+
+    .samul-cell.selected {
+      background: #DBEAFE;
+      outline: 2px solid #2563EB;
+      z-index: 2;
+    }
+
+    .samul-cell.playhead {
+      background: #FEF3C7;
+      outline: 2px solid #D97706;
+      z-index: 3;
+    }
+
+    .samul-dyn {
+      position: absolute;
+      top: 1px;
+      left: 2px;
+      font-size: 0.58rem;
+      font-weight: 700;
+      color: #B45309;
+      background: #FEF3C7;
+      border-radius: 3px;
+      padding: 0 2px;
+      line-height: 1.2;
+    }
+
+    .samul-acc {
+      position: absolute;
+      top: 1px;
+      right: 2px;
+      font-size: 0.6rem;
+      color: #DC2626;
+      line-height: 1;
+    }
+
+    .samul-half {
+      display: flex;
+      width: 100%;
+      justify-content: space-around;
+      font-size: 0.74rem;
+    }
+
+    /* Card 5: Mixer */
+    .mixer-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .mixer-row {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg-card);
+      padding: 0.55rem 0.7rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      transition: border-color 0.15s ease;
+    }
+
+    .mixer-row.active-voice {
+      border-color: var(--blue);
+    }
+
+    .mixer-row.audible {
+      box-shadow: inset 3px 0 0 var(--emerald);
+    }
+
+    .mixer-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .mixer-name {
+      min-width: 78px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #F1F5F9;
+      cursor: pointer;
+    }
+
+    .sm-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-muted);
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
+
+    .sm-btn.solo-on {
+      border-color: var(--amber);
+      background: var(--amber);
+      color: #0F172A;
+    }
+
+    .sm-btn.mute-on {
+      border-color: var(--red);
+      background: var(--red);
+      color: #FFFFFF;
+    }
+
+    .slider {
+      flex: 1;
+      min-width: 70px;
+      accent-color: var(--blue);
+      cursor: pointer;
+    }
+
+    .src-seg {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      overflow: hidden;
+      background: var(--bg-input);
+    }
+
+    .src-seg button {
+      border: 0;
+      background: transparent;
+      padding: 0.18rem 0.45rem;
+      font-size: 0.67rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .src-seg button.on {
+      background: #334155;
+      color: #FFFFFF;
+    }
+
+    .mixer-sub {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    /* Card 6: Arrange Tools Tabs */
+    .subtab-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      border-bottom: 1px solid var(--border-soft);
+      padding-bottom: 0.55rem;
+    }
+
+    .subtab-panel {
+      display: none;
+      flex-direction: column;
+      gap: 0.7rem;
+    }
+
+    .subtab-panel.active {
+      display: flex;
+    }
+
+    .chord-slots {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.4rem;
+    }
+
+    @media (max-width: 520px) {
+      .chord-slots {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .voicing-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.76rem;
+    }
+
+    .voicing-table th, .voicing-table td {
+      border: 1px solid var(--border);
+      padding: 0.38rem 0.5rem;
+      text-align: center;
+    }
+
+    .voicing-table th {
+      background: var(--bg-card);
+      color: #93C5FD;
+    }
+
+    .issue-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg-card);
+      padding: 0.65rem 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .issue-tag {
+      display: inline-block;
+      padding: 0.12rem 0.45rem;
+      border-radius: 4px;
+      font-size: 0.68rem;
+      font-weight: 700;
+    }
+
+    .issue-tag.warn {
+      background: var(--amber-soft);
+      color: #FCD34D;
+    }
+
+    .issue-tag.err {
+      background: var(--red-soft);
+      color: #FCA5A5;
+    }
+
+    .issue-tag.ok {
+      background: var(--emerald-soft);
+      color: #6EE7B7;
+    }
+
+    /* Card 7: Export & Team */
+    .stem-timeline {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg-card);
+      padding: 0.75rem;
+    }
+
+    .stem-track {
+      display: grid;
+      grid-template-columns: 78px 1fr;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.74rem;
+    }
+
+    .stem-lane {
+      height: 22px;
+      border-radius: 4px;
+      background: #0B1222;
+      border: 1px solid var(--border-soft);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stem-bar1-line {
+      position: absolute;
+      left: 20%;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: var(--amber);
+      z-index: 2;
+    }
+
+    .stem-clip {
+      position: absolute;
+      top: 3px;
+      bottom: 3px;
+      border-radius: 3px;
+      background: rgba(59, 130, 246, 0.55);
+      border: 1px solid #60A5FA;
+      font-size: 0.64rem;
+      color: #EFF6FF;
+      display: flex;
+      align-items: center;
+      padding: 0 0.35rem;
+      white-space: nowrap;
+    }
+
+    .stem-clip.trimmed {
+      background: rgba(16, 185, 129, 0.5);
+      border-color: #34D399;
+    }
+
+    /* Card 8: Cheatsheet */
+    .kbd-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 0.45rem;
+    }
+
+    .kbd-item {
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: var(--bg-card);
+      padding: 0.45rem 0.65rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-size: 0.76rem;
+    }
+
+    .kbd-item[data-hidden="true"] {
+      display: none;
+    }
+
+    .kbd-desc {
+      color: #CBD5E1;
+      word-break: keep-all;
+    }
+
+    .footer-note {
+      border-top: 1px solid var(--border-soft);
+      padding-top: 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.75rem;
+      font-size: 0.78rem;
+      color: var(--text-dim);
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#top" class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 18V5l12-2v13" />
+            <circle cx="6" cy="18" r="3" fill="#FFFFFF" />
+            <circle cx="18" cy="16" r="3" fill="#FFFFFF" />
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">School Score Studio (SSS)</div>
+          <div class="brand-sub">인터랙티브 사용법 체험 카달로그</div>
+        </div>
+      </a>
+
+      <div class="topbar-actions">
+        <div class="progress-pill" title="카달로그 안의 체험 위젯을 조작하면 자동으로 완료 처리됩니다.">
+          <span id="progressText">체험 완료 0 / 8</span>
+          <span class="progress-bar-mini"><span id="progressBar"></span></span>
+        </div>
+        <a href="./tutorial-simple.html" class="filter-pill" style="text-decoration:none;height:33px;display:inline-flex;align-items:center;">초간단 버전</a>
+        <a id="openAppLink" href="./" class="launch-btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="6 4 20 12 6 20 6 4" fill="currentColor" />
+          </svg>
+          앱 실행하기
+        </a>
+      </div>
+    </div>
+
+    <nav class="filter-bar" aria-label="카달로그 카테고리 필터">
+      <button type="button" class="filter-pill active" data-filter="all">전체 카달로그 (8)</button>
+      <button type="button" class="filter-pill" data-filter="start">화면 구조</button>
+      <button type="button" class="filter-pill" data-filter="notation">오선 악보·표현 기호</button>
+      <button type="button" class="filter-pill" data-filter="samul">사물놀이 칸 악보</button>
+      <button type="button" class="filter-pill" data-filter="audio">믹서·오버더빙 녹음</button>
+      <button type="button" class="filter-pill" data-filter="tools">편곡·화성 검사</button>
+      <button type="button" class="filter-pill" data-filter="share">내보내기·팀 협업</button>
+      <button type="button" class="filter-pill" data-filter="ref">단축키·설치</button>
+    </nav>
+  </header>
+
+  <main id="top" class="container">
+    <!-- Hero + Mode Catalog Switcher -->
+    <section class="hero" aria-label="앱 소개 및 3대 모드 체험">
+      <div>
+        <div class="hero-eyebrow">브라우저 기반 합창 · 기악합주 · 사물놀이 스튜디오</div>
+        <h1>읽기만 하는 매뉴얼 대신, 직접 눌러보고 들어보는 기능 카달로그</h1>
+        <p>
+          School Score Studio는 NWC 스타일 키보드 악보 입력, 내장 GeneralUser GS 악기 소리 재생,
+          오버더빙 오디오·비디오 녹음, MP3 멜로디 추출, 자동 화음, A4 PDF 인쇄, Google Drive 팀 폴더 공유를
+          설치나 로그인 없이 브라우저에서 바로 처리합니다.
+        </p>
+        <div class="hero-highlights">
+          <span class="hero-tag">자동 저장 (500ms 디바운스)</span>
+          <span class="hero-tag">실행 취소 최대 200단계</span>
+          <span class="hero-tag">서버 업로드 없는 로컬 DSP 분석</span>
+          <span class="hero-tag">Chrome / Edge 데스크톱 PWA 설치</span>
+        </div>
+      </div>
+
+      <div class="mode-box">
+        <div class="lab-head">
+          <span class="lab-label">프로젝트 3대 모드 미리보기</span>
+          <button type="button" id="heroModePlayBtn" class="btn emerald">미리듣기</button>
+        </div>
+        <div class="mode-tabs" role="tablist">
+          <button type="button" class="mode-tab active" data-mode="acappella" role="tab" aria-selected="true">
+            <div class="mode-tab-title">아카펠라</div>
+            <div class="mode-tab-sub">합창 5성부 · 가사</div>
+          </button>
+          <button type="button" class="mode-tab" data-mode="orchestra" role="tab" aria-selected="false">
+            <div class="mode-tab-title">기악합주</div>
+            <div class="mode-tab-sub">오케스트라 편성</div>
+          </button>
+          <button type="button" class="mode-tab" data-mode="samulnori" role="tab" aria-selected="false">
+            <div class="mode-tab-title">사물놀이</div>
+            <div class="mode-tab-sub">구음 · 부호 칸 악보</div>
+          </button>
+        </div>
+        <div class="mode-preview" id="heroModePreview">
+          <div class="mode-preview-top">
+            <span class="mode-preview-title" id="modePreviewTitle">아카펠라 합창 모드 (기본 5성부)</span>
+            <span class="mini-pill" id="modePreviewBadge">오선 악보 + 가사</span>
+          </div>
+          <div class="mode-parts" id="modePreviewParts"></div>
+          <div class="mode-meta" id="modePreviewDesc"></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="catalog-grid">
+      <!-- CARD 1: Workspace Anatomy -->
+      <article class="catalog-card" data-category="start" data-card="1">
+        <div class="card-header">
+          <span class="card-num">01</span>
+          <div class="card-title-group">
+            <h2 class="card-title">화면 레이아웃 한눈에 파악하기</h2>
+            <p class="card-subtitle">상단 헤더 · 좌측 성부 인스펙터 · 중앙 3단 무대 · 하단 입력 도구줄의 역할을 클릭해 확인하세요.</p>
+          </div>
+          <span class="tried-badge">미체험</span>
+        </div>
+        <div class="card-body">
+          <div class="guide-col">
+            <div class="guide-block">
+              <h3>핵심 구조</h3>
+              <ol class="step-list">
+                <li><strong>상단 헤더</strong>: 곡 제목, 모드, 파일(새로 만들기/열기/저장/내보내기/팀 폴더), 재생·녹음, 템포·박자·조·마디 수를 조절합니다.</li>
+                <li><strong>좌측 사이드바</strong>: 성부/악기별 솔로(S)·뮤트(M)·볼륨·MIDI/TAKE 전환, 음자리표, 권장 음역, 가이드 사운드폰트를 설정합니다.</li>
+                <li><strong>중앙 무대</strong>: <code>악보 편집</code>, <code>파트 집중</code>(1.3배 확대), <code>합창 그리드</code>(비디오 멀티뷰) 탭과 우측 <code>편곡 도구</code>를 엽니다.</li>
+                <li><strong>하단 입력줄</strong>: 오선 모드에서는 음표 길이·임시표·셈여림·도돌이표를, 사물놀이 모드에서는 타법·가락 설정을 표시합니다.</li>
+              </ol>
+            </div>
+            <div class="tip-box">
+              <strong>참고:</strong> 오선 악보는 줄바꿈 없이 가로 한 줄로 이어져 스크롤되며, 인쇄 시에만 A4 용지 규격으로 자동 줄바꿈됩니다.
+            </div>
+          </div>
+
+          <div class="lab-col">
+            <div class="lab-head">
+              <span class="lab-label">미니 체험: 구역을 클릭해보세요</span>
+              <div class="lab-controls">
+                <button type="button" class="btn on" data-zone-btn="header">헤더</button>
+                <button type="button" class="btn" data-zone-btn="sidebar">사이드바</button>
+                <button type="button" class="btn" data-zone-btn="stage">중앙 무대</button>
+                <button type="button" class="btn" data-zone-btn="footer">하단 도구줄</button>
+              </div>
+            </div>
+
+            <div class="anatomy-shell">
+              <div class="ana-zone ana-header active" data-zone="header">
+                <span class="mini-pill">제목 없는 편곡</span>
+                <span class="mini-pill">아카펠라</span>
+                <span class="mini-pill">새로 만들기 · 열기 · 저장 · 내보내기 · 팀 폴더</span>
+                <span class="mini-pill">재생 · 일시정지 · 정지 · 녹음</span>
+                <span class="mini-pill">템포 96 · 4/4 · C 장조 · 마디 8</span>
+              </div>
+              <div class="ana-middle">
+                <div class="ana-zone ana-sidebar" data-zone="sidebar">
+                  <span class="mini-pill">성부 5</span>
+                  <span class="mini-pill">소프라노 [S][M] MIDI</span>
+                  <span class="mini-pill">음자리표 / 권장 음역</span>
+                  <span class="mini-pill">가이드 음원 (GS)</span>
+                  <span class="mini-pill">+ 성부 추가</span>
+                </div>
+                <div class="ana-zone ana-stage" data-zone="stage">
+                  <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:space-between;">
+                    <div style="display:flex;gap:4px;">
+                      <span class="mini-pill" style="background:#FAF9F6;color:#0F172A;font-weight:700;">악보 편집</span>
+                      <span class="mini-pill">파트 집중</span>
+                      <span class="mini-pill">합창 그리드</span>
+                    </div>
+                    <span class="mini-pill">편곡 도구</span>
+                  </div>
+                  <div class="paper-surface" style="padding:0.45rem;font-size:0.72rem;">
+                    <svg width="100%" height="58" viewBox="0 0 360 58" aria-hidden="true">
+                      <g stroke="#94A3B8" stroke-width="1">
+                        <line x1="8" y1="14" x2="352" y2="14" />
+                        <line x1="8" y1="22" x2="352" y2="22" />
+                        <line x1="8" y1="30" x2="352" y2="30" />
+                        <line x1="8" y1="38" x2="352" y2="38" />
+                        <line x1="8" y1="46" x2="352" y2="46" />
+                        <line x1="175" y1="14" x2="175" y2="46" />
+                        <line x1="350" y1="14" x2="350" y2="46" />
+                      </g>
+                      <text x="14" y="40" font-size="22" fill="#1E293B">𝄞</text>
+                      <circle cx="65" cy="30" r="4.5" fill="#1E293B" />
+                      <line x1="69" y1="30" x2="69" y2="10" stroke="#1E293B" stroke-width="1.6" />
+                      <circle cx="110" cy="34" r="4.5" fill="#1E293B" />
+                      <line x1="114" y1="34" x2="114" y2="14" stroke="#1E293B" stroke-width="1.6" />
+                      <circle cx="195" cy="38" r="4.5" fill="#1E293B" />
+                      <line x1="199" y1="38" x2="199" y2="18" stroke="#1E293B" stroke-width="1.6" />
+                      <line x1="230" y1="10" x2="230" y2="50" stroke="#3B82F6" stroke-width="2" />
+                    </svg>
+                  </div>
+                </div>
+              </div>
+              <div class="ana-zone ana-footer" data-zone="footer">
+                <span class="mini-pill">1/1..1/32 (1-6)</span>
+                <span class="mini-pill">쉼표 R</span>
+                <span class="mini-pill">샤프 + · 플랫 - · 내추럴 =</span>
+                <span class="mini-pill">점 . · 붙임줄 T · 슬러 S · 가사 L</span>
+                <span class="mini-pill">셈여림 · 도돌이표 · 연주 지시</span>
+              </div>
+            </div>
+
+            <div class="ana-detail" id="anatomyDetail"></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- CARD 2: NWC Keyboard Note Entry Playground -->
+      <article class="catalog-card" data-category="notation" data-card="2">
+        <div class="card-header">
+          <span class="card-num">02</span>
+          <div class="card-title-group">
+            <h2 class="card-title">NWC 스타일 악보 입력 체험기</h2>
+            <p class="card-subtitle">마우스 클릭이나 실제 키보드 단축키로 음표를 입력하고, 임시표·점음표·붙임줄·가사·권장 음역 경고를 바로 체험해보세요.</p>
+          </div>
+          <span class="tried-badge">미체험</span>
+        </div>
+        <div class="card-body">
+          <div class="guide-col">
+            <div class="guide-block">
+              <h3>입력 기본 원리</h3>
+              <ol class="step-list">
+                <li><strong>커서 높이 맞추기</strong>: <kbd>↑</kbd> / <kbd>↓</kbd>로 한 음계씩, <kbd>Ctrl</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>로 한 옥타브씩 이동합니다.</li>
+                <li><strong>음표 삽입</strong>: 숫자 <kbd>1</kbd>(온)~<kbd>6</kbd>(32분)을 누르면 커서 위치에 음표가 삽입됩니다. <kbd>R</kbd>로 쉼표 모드를 켭니다.</li>
+                <li><strong>방금 넣은 음 수정</strong>: <kbd>#</kbd>/<kbd>+</kbd>(샤프), <kbd>b</kbd>/<kbd>-</kbd>(플랫), <kbd>n</kbd>/<kbd>=</kbd>(제자리), <kbd>.</kbd>(점음표 0→1→2), <kbd>T</kbd>(붙임줄), <kbd>Alt</kbd>+<kbd>1~6</kbd>(길이 변경).</li>
+                <li><strong>가사 입력</strong>: 음표 뒤에서 <kbd>L</kbd>을 누르고 <kbd>Space</kbd>/<kbd>Tab</kbd>으로 다음 음표로 넘기며 가사를 씁니다.</li>
+              </ol>
+            </div>
+            <div class="tip-box">
+              <strong>권장 음역 이탈 경고:</strong> 소프라노 기본 권장 음역(C4~A5)을 벗어나면 빨간 음표와 삼각 경고 표시가 나타나 합창단원의 음역 부담을 바로 알 수 있습니다.
+            </div>
+          </div>
+
+          <div class="lab-col">
+            <div class="lab-head">
+              <span class="lab-label">미니 체험: 직접 음표 입력 &amp; 들어보기</span>
+              <div class="lab-controls">
+                <button type="button" id="kbFocusBtn" class="btn on">키보드 입력 활성화됨</button>
+                <button type="button" id="staffPlayBtn" class="btn emerald">재생</button>
+                <button type="button" id="staffDemoBtn" class="btn">데모 넣기</button>
+                <button type="button" id="staffUndoBtn" class="btn">실행 취소</button>
+                <button type="button" id="staffClearBtn" class="btn">비우기</button>
+              </div>
+            </div>
+
+            <div class="lab-controls">
+              <span style="font-size:0.72rem;color:var(--text-muted);margin-right:2px;">길이:</span>
+              <button type="button" class="btn" data-dur="w">1/1 <kbd>1</kbd></button>
+              <button type="button" class="btn" data-dur="h">1/2 <kbd>2</kbd></button>
+              <button type="button" class="btn on" data-dur="q">1/4 <kbd>3</kbd></button>
+              <button type="button" class="btn" data-dur="8">1/8 <kbd>4</kbd></button>
+              <button type="button" class="btn" data-dur="16">1/16 <kbd>5</kbd></button>
+            </div>
+
+            <div class="lab-controls">
+              <button type="button" id="staffUpBtn" class="btn">음 올리기 <kbd>↑</kbd></button>
+              <button type="button" id="staffDownBtn" class="btn">음 내리기 <kbd>↓</kbd></button>
+              <button type="button" id="staffInsertBtn" class="btn primary">음표 넣기</button>
+              <button type="button" id="staffRestBtn" class="btn">쉼표 <kbd>R</kbd></button>
+              <button type="button" id="staffSharpBtn" class="btn">♯ <kbd>#</kbd></button>
+              <button type="button" id="staffFlatBtn" class="btn">♭ <kbd>b</kbd></button>
+              <button type="button" id="staffDotBtn" class="btn">점 <kbd>.</kbd></button>
+              <button type="button" id="staffTieBtn" class="btn">붙임줄 <kbd>T</kbd></button>
+              <button type="button" id="staffDelBtn" class="btn">삭제 <kbd>BS</kbd></button>
+            </div>
+
+            <div id="staffCanvasWrap" class="paper-surface staff-canvas-wrap kb-ready" tabindex="0" aria-label="오선 악보 실습 영역">
+              <svg id="staffSvg" width="100%" height="142" viewBox="0 0 660 142"></svg>
+            </div>
+
+            <div class="lyric-row">
+              <label for="staffLyricInput" style="font-size:0.74rem;color:var(--text-muted);">가사 <kbd>L</kbd>:</label>
+              <input id="staffLyricInput" class="text-input" placeholder="선택/직전 음표 가사 입력 후 Enter" style="flex:1;min-width:160px;" />
+              <button type="button" id="staffLyricApply" class="btn">가사 적용</button>
+            </div>
+
+            <div class="status-strip">
+              <span id="staffStatus" class="status-msg ok">오선 영역을 클릭하거나 위 버튼으로 음표를 입력해보세요.</span>
+              <span id="staffBeatInfo" style="font-family:var(--font-mono);color:#E2E8F0;"></span>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- CARD 3: Dynamics & Repeats -->
+      <article class="catalog-card" data-category="notation" data-card="3">
+        <div class="card-header">
+          <span class="card-num">03</span>
+          <div class="card-title-group">
+            <h2 class="card-title">셈여림표와 도돌이표·이동 기호</h2>
+            <p class="card-subtitle">마디별 음량 곡선(mf 기준 dB)과 |: :|, 1·2번 괄호, 세뇨, 코다, D.S. al Coda의 실제 연주 순서를 확인합니다.</p>
+          </div>
+          <span class="tried-badge">미체험</span>
+        </div>
+        <div class="card-body">
+          <div class="guide-col">
+            <div class="guide-block">
+              <h3>셈여림 &amp; 연주 지시</h3>
+              <ol class="step-list">
+                <li><strong>셈여림</strong>: 하단 <code>셈여림</code>에서 <code>pp~ff</code>를 고르면 마디 처음에 적히고 다음 기호 전까지 유지됩니다. 기호가 없으면 기본값 <code>mf (0 dB)</code>로 연주됩니다.</li>
+                <li><strong>기타 기호</strong>: <code>ppp / fff</code>, <code>cresc. &lt;</code> / <code>dim. &gt;</code>(마디 점진 변화), 음표 강조(<code>sf</code>, <code>sfz</code>, <code>fp</code>, <code>&gt;</code>)를 지원합니다.</li>
+                <li><strong>연주 지시</strong>: <code>페르마타</code>(함께 늘임), <code>카에수라</code>(// 잠시 멈춤), <code>Solo / Tutti</code>, <code>리허설 마크</code>([A], Chorus)를 배치할 수 있습니다.</li>
+              </ol>
+            </div>
+            <div class="guide-block">
+              <h3>도돌이표 규칙</h3>
+              <ol class="step-list">
+                <li>여러 마디를 드래그해 선택한 뒤 <code>|: … :| 이 마디들 반복</code>을 누르면 첫 마디와 끝 마디에 한 번에 붙습니다.</li>
+                <li><code>D.C.</code>(처음으로)나 <code>D.S.</code>(세뇨 𝄋로)로 되돌아간 뒤에는 일반 도돌이표를 건너뛰고 <code>Fine</code>에서 끝내거나 <code>To Coda</code>에서 <code>⊕ 코다</code>로 건너뜁니다.</li>
+              </ol>
+            </div>
+          </div>
+
+          <div class="lab-col">
+            <div class="lab-head">
+              <span class="lab-label">미니 체험: 셈여림 크기 들어보기 &amp; 도돌이 순서 시뮬레이션</span>
+              <div class="lab-controls">
+                <button type="button" id="dynHearBtn" class="btn emerald">선택 셈여림으로 프레이즈 듣기</button>
+              </div>
+            </div>
+
+            <div class="dyn-grid" id="dynGrid"></div>
+
+            <div class="status-strip">
+              <span id="dynDesc">mf (mezzo forte): 합주의 기준이 되는 보통 세기 (0 dB)</span>
+            </div>
+
+            <div class="lab-head" style="margin-top:0.35rem;">
+              <span class="lab-label">도돌이표 연주 순서 시뮬레이터</span>
+              <div class="lab-controls">
+                <button type="button" class="btn on" data-rep-preset="ending">1·2번 괄호 반복</button>
+                <button type="button" class="btn" data-rep-preset="ds">D.S. al Coda</button>
+                <button type="button" class="btn" data-rep-preset="dc">D.C. al Fine</button>
+                <button type="button" id="repPlayBtn" class="btn primary">순서 애니메이션</button>
+              </div>
+            </div>
+
+            <div class="paper-surface">
+              <div class="repeat-bars" id="repeatBars"></div>
+            </div>
+
+            <div class="status-strip">
+              <span>실제 마디 연주 순서: <strong id="repeatOrderText" style="color:#93C5FD;font-family:var(--font-mono);"></strong></span>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- CARD 4: Samulnori Grid Score -->
+      <article class="catalog-card" data-category="samul" data-card="4">
+        <div class="card-header">
+          <span class="card-num">04</span>
+          <div class="card-title-group">
+            <h2 class="card-title">사물놀이 구음 칸 악보 체험기</h2>
+            <p class="card-subtitle">꽹과리·징·장구·북 4개 악기의 칸 악보에 타법을 찍고, 구음/부호 전환과 실시간 장단 합주를 들어보세요.</p>
+          </div>
+          <span class="tried-badge">미체험</span>
+        </div>
+        <div class="card-body">
+          <div class="guide-col">
+            <div class="guide-block">
+              <h3>칸 악보 작성 요령</h3>
+              <ol class="step-list">
+                <li><strong>장단 틀</strong>: 한 줄이 한 장단(마디)이며 실선 상자가 1박, 점선 칸이 분박(8분음표=1칸)입니다. (예: 3분박 4박 = 12칸)</li>
+                <li><strong>타법 입력</strong>: 칸을 클릭한 뒤 숫자 <kbd>1</kbd>~<kbd>9</kbd> 또는 아래 타법 버튼을 누릅니다. <kbd>0</kbd>은 빈 칸, <kbd>/</kbd>는 반 칸(16분음표 2개) 입력입니다.</li>
+                <li><strong>꾸밈음·표시</strong>: <kbd>Shift</kbd>+숫자로 앞 꾸밈음(예: 기덕), <kbd>↑</kbd>/<kbd>↓</kbd>로 ▲▼ 강세, <kbd>-</kbd>로 장구 궁채 음영, <code>대/중/소</code> 배지, 줄 반복(×N)을 붙입니다.</li>
+                <li><strong>표기 &amp; 배치</strong>: 하단에서 <code>구음(갱·덩)</code> ↔ <code>부호(○·Φ)</code> 전환, <code>악기별</code> ↔ <code>장단별</code> 배치를 언제든 바꿀 수 있습니다.</li>
+              </ol>
+            </div>
+            <div class="tip-box">
+              <strong>가락·장단 머리:</strong> 줄에서 '가락·장단 시작'을 켜면 휘모리, 자진모리, 동살풀이 같은 장단 이름과 템포 표기, 박 묶음(예: <code>3 3 2 2 2</code>)을 함께 적을 수 있습니다.
+            </div>
+          </div>
+
+          <div class="lab-col">
+            <div class="lab-head">
+              <span class="lab-label">미니 체험: 12칸(3분박 4박) 장단 합주판</span>
+              <div class="lab-controls">
+                <button type="button" id="samulNotationBtn" class="btn">표기: 구음</button>
+                <button type="button" id="samulPresetBtn" class="btn">자진모리 예시</button>
+                <button type="button" id="samulPlayBtn" class="btn emerald">장단 들어보기</button>
+                <button type="button" id="samulClearBtn" class="btn">비우기</button>
+              </div>
+            </div>
+
+            <div class="lab-controls" id="samulStrokeBar"></div>
+
+            <div class="lab-controls">
+              <button type="button" id="samulEmptyBtn" class="btn">빈 칸 <kbd>0</kbd></button>
+              <button type="button" id="samulHalfBtn" class="btn">반 칸 <kbd>/</kbd></button>
+              <button type="button" id="samulUpBtn" class="btn">▲ <kbd>↑</kbd></button>
+              <button type="button" id="samulShadeBtn" class="btn">음영 <kbd>-</kbd></button>
+              <button type="button" class="btn" data-sdyn="dae">대</button>
+              <button type="button" class="btn" data-sdyn="jung">중</button>
+              <button type="button" class="btn" data-sdyn="so">소</button>
+            </div>
+
+            <div class="samul-grid-wrap" id="samulGrid"></div>
+
+            <div class="status-strip">
+              <span id="samulStatus">칸을 클릭해서 선택한 뒤 위 타법 버튼을 누르면 바로 소리와 함께 입력됩니다.</span>
+              <span id="samulCursorInfo" style="font-family:var(--font-mono);color:#E2E8F0;">장구 1칸</span>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- CARD 5: Mixer, Guide SoundFont & Overdub Recording -->
+      <article class="catalog-card" data-category="audio" data-card="5">
+        <div class="card-header">
+          <span class="card-num">05</span>
+          <div class="card-title-group">
+            <h2 class="card-title">성부별 믹서 · 가이드 음원 · 오버더빙 녹음</h2>
+            <p class="card-subtitle">전체/솔로/연습 모드로 내 파트만 빼고 반주를 들으며 녹음하고, 싱크 오프셋과 비디오 합창 그리드를 맞추는 흐름입니다.</p>
+          </div>
+          <span class="tried-badge">미체험</span>
+        </div>
+        <div class="card-body">
+          <div class="guide-col">
+            <div class="guide-block">
+              <h3>오버더빙 녹음 4단계</h3>
+              <ol class="step-list">
+                <li><strong>모드 선택</strong>: 상단에서 재생 모드를 <code>연습</code>(내 성부만 빼고 재생) 또는 <code>전체</code>로 두고, 녹음 종류(<code>오디오</code> / <code>비디오</code>)를 고릅니다.</li>
+                <li><strong>녹음 시작</strong>: 성부를 선택하고 빨간 녹음 버튼을 누르면 <strong>1마디 예비 박(카운트인)</strong> 후 녹음이 시작됩니다. 녹음 중인 성부는 자동으로 무음 처리됩니다.</li>
+                <li><strong>소스 전환 &amp; 싱크</strong>: 녹음이 끝나면 해당 성부가 자동으로 <code>TAKE</code>로 전환됩니다. 밀림이 있으면 <code>싱크(-500~+500ms)</code> 슬라이더로 맞춥니다(양수 = 늦게 재생).</li>
+                <li><strong>합창 그리드</strong>: 비디오 테이크를 여러 성부로 녹음하면 중앙 <code>합창 그리드</code> 탭에서 1~3x3 화면으로 동시에 재생·스포트라이트할 수 있습니다.</li>
+              </ol>
+            </div>
+            <div class="tip-box">
+              <strong>가이드 음원:</strong> 처음 실행 시 약 31MB의 <code>GeneralUser GS</code> 사운드폰트를 백그라운드에서 받아 캐시하며, 필요 시 개인 <code>.sf2/.sf3</code> 파일이나 내장 신스로 전환할 수 있습니다.
+            </div>
+          </div>
+
+          <div class="lab-col">
+            <div class="lab-head">
+              <span class="lab-label">미니 체험: 라이브 성부 믹서</span>
+              <div class="lab-controls">
+                <button type="button" class="btn on" data-pmode="all">전체</button>
+                <button type="button" class="btn" data-pmode="solo">솔로</button>
+                <button type="button" class="btn" data-pmode="practice">연습</button>
+                <button type="button" id="mixerMetroBtn" class="btn">메트로놈</button>
+                <button type="button" id="mixerPlayBtn" class="btn emerald">합창 루프 재생</button>
+              </div>
+            </div>
+
+            <div class="mixer-list" id="mixerList"></div>
+
+            <div class="status-strip">
+              <span id="mixerStatus">재생 중에도 S/M, 볼륨, 전체/솔로/연습 모드를 바꾸면 소리가 즉시 반영됩니다.</span>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- CARD 6: Arrange Tools & Harmony Check -->
+      <article class="catalog-card" data-category="tools" data-card="6">
+        <div class="card-header">
+          <span class="card-num">06</span>
+          <div class="card-title-group">
+            <h2 class="card-title">편곡 도구 4종 (MP3 멜로디 · 자동 화음 · 화성 검사 · 보정)</h2>
+            <p class="card-subtitle">API 키나 서버 전송 없이 브라우저 내부 워커(DSP)로 멜로디를 따고, 화음을 붙이고, 화성 오류와 녹음 음정을 보정합니다.</p>
+          </div>
+          <span class="tried-badge">미체험</span>
+        </div>
+        <div class="card-body">
+          <div class="guide-col">
+            <div class="guide-block">
+              <h3>4가지 편곡 도구 요약</h3>
+              <ol class="step-list">
+                <li><strong>MP3 멜로디</strong>: MP3/WAV 파일 또는 Chrome/Edge <code>탭 소리 가져오기</code>(YouTube 등)에서 주 멜로디·베이스를 추출해 성부 음역에 맞춰 악보에 넣습니다.</li>
+                <li><strong>화음</strong>: 멜로디 성부와 마디 범위를 고르고 코드(<code>추천</code> 버튼으로 자동 채우기 가능)를 정하면 2~4성부 화음을 한 번에 생성합니다.</li>
+                <li><strong>화성 검사</strong>: 직접 쓴 악보에서 <code>평행 5도·8도</code>, <code>해결되지 않은 불협화음</code>, <code>성부 교차</code>를 찾아 이유와 최소 수정안을 제안합니다.</li>
+                <li><strong>보정</strong>: 녹음된 테이크를 악보 음표 기준으로 음량(-16 dBFS), 음정(노트 단위), 박자(시작점)로 비파괴 보정합니다.</li>
+              </ol>
+            </div>
+            <div class="tip-box">
+              <strong>실행 취소 호환:</strong> MP3 멜로디 배치, 자동 화음 쓰기, 화성 검사 교정은 모두 단 1회의 <kbd>Ctrl</kbd>+<kbd>Z</kbd>로 한 번에 되돌릴 수 있습니다.
+            </div>
+          </div>
+
+          <div class="lab-col">
+            <div class="subtab-bar" role="tablist">
+              <button type="button" class="btn on" data-tooltab="melody">MP3 멜로디</button>
+              <button type="button" class="btn" data-tooltab="harmony">자동 화음</button>
+              <button type="button" class="btn" data-tooltab="check">화성 검사</button>
+              <button type="button" class="btn" data-tooltab="correct">녹음 보정</button>
+            </div>
+
+            <!-- Tab 1: MP3 Melody -->
+            <div class="subtab-panel active" data-toolpanel="melody">
+              <div class="lab-controls">
+                <span style="font-size:0.74rem;color:var(--text-muted);">추출 대상:</span>
+                <button type="button" class="btn on" data-extract="melody">주 멜로디</button>
+                <button type="button" class="btn" data-extract="bass">베이스</button>
+                <button type="button" class="btn" data-extract="range">음역 지정</button>
+              </div>
+              <div class="lab-controls">
+                <span style="font-size:0.74rem;color:var(--text-muted);">스테레오 위치:</span>
+                <button type="button" class="btn on" data-stereo="all">전체</button>
+                <button type="button" class="btn" data-stereo="center">가운데 (보컬 강조)</button>
+                <button type="button" class="btn" data-stereo="left">왼쪽</button>
+                <button type="button" class="btn" data-stereo="right">오른쪽</button>
+              </div>
+              <div class="guide-block" id="melodyExplain" style="font-size:0.78rem;color:#CBD5E1;"></div>
+            </div>
+
+            <!-- Tab 2: Auto Harmony -->
+            <div class="subtab-panel" data-toolpanel="harmony">
+              <div class="lab-controls">
+                <span style="font-size:0.74rem;color:var(--text-muted);">성부 수:</span>
+                <button type="button" class="btn" data-parts="2">2성부</button>
+                <button type="button" class="btn" data-parts="3">3성부</button>
+                <button type="button" class="btn on" data-parts="4">4성부</button>
+                <button type="button" id="harmPlayBtn" class="btn emerald" style="margin-left:auto;">화음 듣기</button>
+              </div>
+              <div class="chord-slots">
+                <label style="font-size:0.72rem;color:var(--text-muted);">1마디
+                  <select class="text-input chord-sel" style="width:100%;margin-top:2px;">
+                    <option value="C" selected>C</option>
+                    <option value="Am">Am</option>
+                    <option value="F">F</option>
+                  </select>
+                </label>
+                <label style="font-size:0.72rem;color:var(--text-muted);">2마디
+                  <select class="text-input chord-sel" style="width:100%;margin-top:2px;">
+                    <option value="Am" selected>Am</option>
+                    <option value="Em">Em</option>
+                    <option value="F">F</option>
+                  </select>
+                </label>
+                <label style="font-size:0.72rem;color:var(--text-muted);">3마디
+                  <select class="text-input chord-sel" style="width:100%;margin-top:2px;">
+                    <option value="F" selected>F</option>
+                    <option value="Dm">Dm</option>
+                    <option value="G">G</option>
+                  </select>
+                </label>
+                <label style="font-size:0.72rem;color:var(--text-muted);">4마디
+                  <select class="text-input chord-sel" style="width:100%;margin-top:2px;">
+                    <option value="G7" selected>G7</option>
+                    <option value="G">G</option>
+                    <option value="C">C</option>
+                  </select>
+                </label>
+              </div>
+              <table class="voicing-table" id="voicingTable"></table>
+            </div>
+
+            <!-- Tab 3: Harmony Check -->
+            <div class="subtab-panel" data-toolpanel="check">
+              <div id="checkIssuesList" style="display:flex;flex-direction:column;gap:0.45rem;"></div>
+              <div class="lab-controls">
+                <button type="button" id="checkResetBtn" class="btn">검사 결과 초기화</button>
+              </div>
+            </div>
+
+            <!-- Tab 4: Correction -->
+            <div class="subtab-panel" data-toolpanel="correct">
+              <div style="display:flex;flex-direction:column;gap:0.45rem;">
+                <label style="display:flex;align-items:center;gap:0.6rem;font-size:0.76rem;">
+                  <span style="min-width:76px;">음정 보정</span>
+                  <input type="range" id="corrPitchRange" class="slider" min="0" max="100" value="30" />
+                  <span id="corrPitchVal" style="font-family:var(--font-mono);width:42px;text-align:right;">30%</span>
+                </label>
+                <label style="display:flex;align-items:center;gap:0.6rem;font-size:0.76rem;">
+                  <span style="min-width:76px;">박자 보정</span>
+                  <input type="range" id="corrTimeRange" class="slider" min="0" max="100" value="30" />
+                  <span id="corrTimeVal" style="font-family:var(--font-mono);width:42px;text-align:right;">30%</span>
+                </label>
+              </div>
+              <svg id="corrSvg" width="100%" height="96" viewBox="0 0 420 96" style="border-radius:8px;background:#0F172A;border:1px solid var(--border);"></svg>
+              <div class="status-strip">
+                <span>슬라이더를 더블클릭하면 기본값(30%)으로 돌아가며, 원본 오디오는 항상 그대로 보존됩니다.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- CARD 7: Export, Print & Team Collaboration -->
+      <article class="catalog-card" data-category="share" data-card="7">
+        <div class="card-header">
+          <span class="card-num">07</span>
+          <div class="card-title-group">
+            <h2 class="card-title">내보내기 · A4 PDF 인쇄 · 팀 폴더 협업</h2>
+            <p class="card-subtitle">DAW용 정렬 WAV 스템, A4 악보 PDF 인쇄, MIDI/MusicXML, Google Drive 팀 폴더 공유 방법을 살펴봅니다.</p>
+          </div>
+          <span class="tried-badge">미체험</span>
+        </div>
+        <div class="card-body">
+          <div class="guide-col">
+            <div class="guide-block">
+              <h3>상황별 추천 내보내기</h3>
+              <ol class="step-list">
+                <li><strong>연습용 PDF 악보</strong>: 헤더 <code>내보내기</code> → <code>악보 인쇄 (PDF)</code> → 인쇄 창에서 <strong>PDF로 저장</strong> 선택 (A4 여백 1.5cm 자동 배치).</li>
+                <li><strong>DAW 믹싱용 WAV</strong>: <code>Raw</code>(원본) 또는 <code>Processed</code>(보정 적용)로 성부별 48kHz/24-bit WAV를 ZIP으로 한 번에 받습니다.</li>
+                <li><strong>타 악보 프로그램 호환</strong>: <code>.mid</code>(96 PPQ), <code>.musicxml/.mxl</code> 가져오기·내보내기 지원 (사물놀이는 MIDI 드럼 채널 10 사용).</li>
+                <li><strong>PDF 악보로 시작하기</strong>: PDF는 바로 불러올 수 없습니다. <strong>MuseScore 4</strong>(파일 → 가져오기 → PDF, 온라인 변환) 또는 무료 프로그램 <strong>Audiveris</strong>로 <code>.musicxml/.mxl</code>로 바꾼 뒤 <code>내보내기</code> → <code>MIDI 또는 MusicXML 가져오기</code>로 불러오면 바로 재생됩니다. 인쇄 악보는 대체로 잘 인식되지만 스캔본·사진·손글씨는 음표가 틀릴 수 있으니 가져온 뒤 한 번 들어 보고 고치세요.</li>
+                <li><strong>팀 녹음 합치기</strong>: <code>팀 폴더</code>(Google Drive + Apps Script 초대 코드) 또는 <code>.acsbundle.zip</code> 번들 파일로 성부별 녹음을 주고받습니다.</li>
+              </ol>
+            </div>
+          </div>
+
+          <div class="lab-col">
+            <div class="lab-head">
+              <span class="lab-label">미니 체험: 내보내기 &amp; 협업 카달로그</span>
+              <div class="lab-controls">
+                <button type="button" class="btn on" data-exptab="stems">WAV 스템 정렬</button>
+                <button type="button" class="btn" data-exptab="print">A4 인쇄 미리보기</button>
+                <button type="button" class="btn" data-exptab="team">팀 폴더 3단계</button>
+              </div>
+            </div>
+
+            <div id="expPanelStems" class="subtab-panel active">
+              <div class="lab-controls">
+                <button type="button" id="stemAlignToggle" class="btn on">1마디(0초) 자동 정렬 보기</button>
+              </div>
+              <div class="stem-timeline" id="stemTimeline"></div>
+              <div class="status-strip">
+                <span id="stemExplain">각 테이크의 레이턴시와 싱크 오프셋을 계산해 1마디 이전은 자르고 늦은 시작은 무음을 채워 DAW에서 바로 맞물립니다.</span>
+              </div>
+            </div>
+
+            <div id="expPanelPrint" class="subtab-panel">
+              <div class="lab-controls">
+                <button type="button" class="btn on" data-printmode="choir">합창 인쇄</button>
+                <button type="button" class="btn" data-printmode="orch">기악합주 총보</button>
+                <button type="button" class="btn" data-printmode="samul">사물놀이</button>
+              </div>
+              <div class="paper-surface" id="printPreviewBox" style="min-height:130px;"></div>
+            </div>
+
+            <div id="expPanelTeam" class="subtab-panel">
+              <div class="guide-block" style="margin:0;">
+                <h3>팀 폴더 진행 흐름 (Google 로그인 불필요)</h3>
+                <ol class="step-list">
+                  <li><strong>초기 1회 설정 (대표 1명)</strong>: <code>script.google.com</code>에 제공된 설정 스크립트를 웹 앱으로 배포하고 Drive 폴더 링크와 함께 <code>초대 코드</code>를 생성합니다.</li>
+                  <li><strong>팀원 참여</strong>: 팀원은 초대 링크를 열거나 초대 코드를 붙여 넣은 뒤 <strong>1. 닉네임·내 성부 선택 → 2. 다른 성부 들으며 녹음 → 3. 올려서 교체</strong>를 누릅니다.</li>
+                  <li><strong>Drive 폴더 없이 공유할 때</strong>: 대화상자 하단 <code>내 모음을 파일로 저장</code>(.acsbundle.zip) 후 팀원이 <code>팀원 파일 추가</code>로 성부별로 합칠 수 있습니다.</li>
+                </ol>
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- CARD 8: Keyboard Cheatsheet & Desktop PWA Install -->
+      <article class="catalog-card" data-category="ref" data-card="8">
+        <div class="card-header">
+          <span class="card-num">08</span>
+          <div class="card-title-group">
+            <h2 class="card-title">단축키 검색 사전 &amp; 데스크톱 앱 설치</h2>
+            <p class="card-subtitle">자주 쓰는 단축키를 바로 검색하고, Chrome/Edge에서 오프라인 데스크톱 창 앱으로 설치하는 방법입니다.</p>
+          </div>
+          <span class="tried-badge">미체험</span>
+        </div>
+        <div class="card-body">
+          <div class="guide-col">
+            <div class="guide-block">
+              <h3>데스크톱 앱(PWA) 설치 방법</h3>
+              <ol class="step-list">
+                <li>Chrome 또는 Edge에서 School Score Studio 주소(예: HTTPS 또는 localhost)를 엽니다.</li>
+                <li>주소창 오른쪽 끝 <strong>앱 설치 아이콘</strong>(또는 브라우저 메뉴 &gt; 앱 &gt; 이 사이트를 앱으로 설치)을 누릅니다.</li>
+                <li>설치 후에는 인터넷 연결이 없어도 앱이 열리며, 탐색기에서 <code>.acs.json</code>, <code>.mid</code>, <code>.musicxml</code> 파일을 앱으로 바로 열 수 있습니다.</li>
+              </ol>
+            </div>
+            <div class="tip-box">
+              <strong>자동 저장 주의:</strong> 브라우저 자동 저장(<code>localStorage</code>)은 최근 작업 1곡만 보관하며, 녹음 테이크는 새로고침 시 사라집니다. 녹음까지 영구 보관·공유하려면 <code>내보내기 &gt; 번들 내보내기</code>를 사용하세요.
+            </div>
+          </div>
+
+          <div class="lab-col">
+            <div class="lab-head">
+              <span class="lab-label">단축키 필터 &amp; 검색</span>
+              <input id="kbdSearch" class="text-input" placeholder="예: 붙임줄, 슬러, 가사, 사물놀이, Space..." style="min-width:200px;flex:1;max-width:280px;" />
+            </div>
+            <div class="lab-controls">
+              <button type="button" class="btn on" data-kbdcat="all">전체</button>
+              <button type="button" class="btn" data-kbdcat="staff">오선 입력</button>
+              <button type="button" class="btn" data-kbdcat="samul">사물놀이</button>
+              <button type="button" class="btn" data-kbdcat="play">재생·파일</button>
+            </div>
+            <div class="kbd-grid" id="kbdGrid"></div>
+          </div>
+        </div>
+      </article>
+    </div>
+
+    <footer class="footer-note">
+      <span>School Score Studio (SSS) — 브라우저 기반 악보 편집 · 오버더빙 · 사물놀이 · 편곡 스튜디오</span>
+      <span>모든 체험 위젯의 소리는 브라우저 Web Audio API로 로컬 합성되며 외부 서버로 데이터를 전송하지 않습니다.</span>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ---------------------------------------------------------------
+         Shared Web Audio Engine (Self-contained)
+         --------------------------------------------------------------- */
+      let audioCtx = null;
+      function getAudio() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AC();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return audioCtx;
+      }
+
+      function midiToFreq(midi) {
+        return 440 * Math.pow(2, (midi - 69) / 12);
+      }
+
+      function playTone(midi, when, dur, gainVal, wave) {
+        const ctx = getAudio();
+        const t0 = when ?? ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const osc2 = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = wave || 'triangle';
+        osc2.type = 'sine';
+        const f = midiToFreq(midi);
+        osc.frequency.setValueAtTime(f, t0);
+        osc2.frequency.setValueAtTime(f * 2, t0);
+
+        const g2 = ctx.createGain();
+        g2.gain.setValueAtTime(0.18, t0);
+
+        const peak = Math.max(0.002, Math.min(0.4, gainVal ?? 0.14));
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.linearRampToValueAtTime(peak, t0 + 0.015);
+        g.gain.exponentialRampToValueAtTime(peak * 0.65, t0 + Math.max(0.06, dur * 0.4));
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + Math.max(0.09, dur));
+
+        osc.connect(g);
+        osc2.connect(g2);
+        g2.connect(g);
+        g.connect(ctx.destination);
+        osc.start(t0);
+        osc2.start(t0);
+        osc.stop(t0 + Math.max(0.1, dur + 0.03));
+        osc2.stop(t0 + Math.max(0.1, dur + 0.03));
+      }
+
+      function playClick(accent, when) {
+        const ctx = getAudio();
+        const t0 = when ?? ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(accent ? 1320 : 880, t0);
+        g.gain.setValueAtTime(accent ? 0.16 : 0.09, t0);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.045);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.05);
+      }
+
+      /* Synthesized Samulnori strokes */
+      function playSamulSound(type, when, vel) {
+        const ctx = getAudio();
+        const t0 = when ?? ctx.currentTime;
+        const v = vel ?? 0.8;
+
+        if (type === 'gaeng' || type === 'gaengMute') {
+          const dur = type === 'gaeng' ? 0.28 : 0.06;
+          [520, 825, 1340].forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = idx === 0 ? 'square' : 'triangle';
+            osc.frequency.setValueAtTime(freq, t0);
+            g.gain.setValueAtTime((0.06 / (idx + 1)) * v, t0);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+            osc.connect(g);
+            g.connect(ctx.destination);
+            osc.start(t0);
+            osc.stop(t0 + dur + 0.02);
+          });
+        } else if (type === 'jing') {
+          [110, 155, 224].forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, t0);
+            g.gain.setValueAtTime(0.001, t0);
+            g.gain.linearRampToValueAtTime((0.16 / (idx + 1)) * v, t0 + 0.025);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.2);
+            osc.connect(g);
+            g.connect(ctx.destination);
+            osc.start(t0);
+            osc.stop(t0 + 1.25);
+          });
+        } else if (type === 'gung') {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(140, t0);
+          osc.frequency.exponentialRampToValueAtTime(64, t0 + 0.14);
+          g.gain.setValueAtTime(0.28 * v, t0);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.34);
+          osc.connect(g);
+          g.connect(ctx.destination);
+          osc.start(t0);
+          osc.stop(t0 + 0.36);
+        } else if (type === 'tta') {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(430, t0);
+          osc.frequency.exponentialRampToValueAtTime(220, t0 + 0.05);
+          g.gain.setValueAtTime(0.2 * v, t0);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.08);
+          osc.connect(g);
+          g.connect(ctx.destination);
+          osc.start(t0);
+          osc.stop(t0 + 0.09);
+
+          const len = Math.floor(ctx.sampleRate * 0.04);
+          const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          const hp = ctx.createBiquadFilter();
+          hp.type = 'bandpass';
+          hp.frequency.value = 1800;
+          const ng = ctx.createGain();
+          ng.gain.setValueAtTime(0.14 * v, t0);
+          src.connect(hp);
+          hp.connect(ng);
+          ng.connect(ctx.destination);
+          src.start(t0);
+        } else if (type === 'buk') {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(110, t0);
+          osc.frequency.exponentialRampToValueAtTime(45, t0 + 0.18);
+          g.gain.setValueAtTime(0.32 * v, t0);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.4);
+          osc.connect(g);
+          g.connect(ctx.destination);
+          osc.start(t0);
+          osc.stop(t0 + 0.42);
+        } else if (type === 'bukRim') {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(640, t0);
+          g.gain.setValueAtTime(0.09 * v, t0);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.035);
+          osc.connect(g);
+          g.connect(ctx.destination);
+          osc.start(t0);
+          osc.stop(t0 + 0.04);
+        }
+      }
+
+      /* ---------------------------------------------------------------
+         Progress Tracker & Category Filter
+         --------------------------------------------------------------- */
+      const triedSet = new Set();
+      function markTried(cardId) {
+        if (triedSet.has(cardId)) return;
+        triedSet.add(cardId);
+        const card = document.querySelector(`.catalog-card[data-card="${cardId}"]`);
+        if (card) {
+          card.classList.add('tried');
+          const badge = card.querySelector('.tried-badge');
+          if (badge) badge.textContent = '체험 완료';
+        }
+        const total = 8;
+        const n = triedSet.size;
+        document.getElementById('progressText').textContent = `체험 완료 ${n} / ${total}`;
+        document.getElementById('progressBar').style.width = `${(n / total) * 100}%`;
+      }
+
+      // Adjust "앱 실행하기" link if opened via file:// vs http://
+      const openLink = document.getElementById('openAppLink');
+      if (window.location.protocol === 'file:') {
+        openLink.href = 'http://localhost:5173/';
+        openLink.target = '_blank';
+        openLink.rel = 'noopener';
+      }
+
+      document.querySelectorAll('.filter-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.filter-pill').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          const cat = btn.dataset.filter;
+          document.querySelectorAll('.catalog-card').forEach((card) => {
+            const match = cat === 'all' || card.dataset.category === cat;
+            card.dataset.hidden = match ? 'false' : 'true';
+          });
+        });
+      });
+
+      /* ---------------------------------------------------------------
+         Hero: 3-Mode Switcher
+         --------------------------------------------------------------- */
+      const MODE_INFO = {
+        acappella: {
+          title: '아카펠라 합창 모드 (기본 5성부)',
+          badge: '오선 악보 + 가사 입력',
+          parts: ['소프라노 (높은음자리)', '알토 (높은음자리)', '테너 (높은음 8vb)', '바리톤 (낮은음자리)', '베이스 (낮은음자리)', '+ 보컬 퍼커션 추가 가능'],
+          desc: '합창·아카펠라 연습에 최적화되어 있습니다. 각 성부별 권장 음역과 음절 가사 입력(L), 합창 그리드, 자동 화음(2~4성부), 화성 검사, A4 합창 총보 PDF 인쇄를 모두 사용할 수 있습니다.',
+          sound: () => {
+            const t = getAudio().currentTime;
+            [60, 64, 67, 72].forEach((m, i) => playTone(m, t + i * 0.06, 0.7, 0.1, 'sine'));
+          },
+        },
+        orchestra: {
+          title: '기악합주 모드 (현악·목관·금관·관현악)',
+          badge: '실음(C) 총보 · 악기군 괄호',
+          parts: ['플루트 / 오보에 / 클라리넷 / 바순', '호른 / 트럼펫 / 트롬본 / 튜바', '팀파니', '바이올린 I·II / 비올라(가온음자리) / 첼로 / 콘트라베이스(8vb)'],
+          desc: '현악 4중주부터 2관 편성 관현악까지 템플릿으로 시작할 수 있습니다. 파트를 추가하면 오케스트라 총보 표준 순서대로 자동 삽입되며, 인쇄 시 악기군별 대괄호와 약어(Fl., Vln. I 등)로 조판됩니다.',
+          sound: () => {
+            const t = getAudio().currentTime;
+            [48, 55, 64, 67, 72].forEach((m, i) => playTone(m, t + i * 0.04, 0.85, 0.09, 'triangle'));
+          },
+        },
+        samulnori: {
+          title: '사물놀이 모드 (교재식 구음·부호 칸 악보)',
+          badge: '1칸 = 8분음표 · 반 칸 입력',
+          parts: ['꽹과리 (갱·갠·갯·개·듭·웃·지)', '징 (징)', '장구 (덩·궁·따·딱·더·구·다·닥·기)', '북 (둥·두·딱·웃)'],
+          desc: '오선 대신 박 상자(실선)와 분박 칸(점선)으로 구성된 전통 사물놀이 칸 악보를 작성합니다. 구음/부호 전환, 악기별/장단별 배치, 장단 머리 표기, 내장 합성 타악기 재생과 MIDI 드럼 내보내기를 지원합니다.',
+          sound: () => {
+            const t = getAudio().currentTime;
+            playSamulSound('jing', t, 0.85);
+            playSamulSound('gung', t, 0.9);
+            playSamulSound('tta', t, 0.8);
+            playSamulSound('gaeng', t + 0.22, 0.7);
+            playSamulSound('tta', t + 0.34, 0.8);
+          },
+        },
+      };
+
+      let currentHeroMode = 'acappella';
+      function renderHeroMode(mode) {
+        currentHeroMode = mode;
+        const d = MODE_INFO[mode];
+        document.getElementById('modePreviewTitle').textContent = d.title;
+        document.getElementById('modePreviewBadge').textContent = d.badge;
+        document.getElementById('modePreviewDesc').textContent = d.desc;
+        document.getElementById('modePreviewParts').innerHTML = d.parts.map((p) => `<span class="part-chip">${p}</span>`).join('');
+      }
+      document.querySelectorAll('.mode-tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          document.querySelectorAll('.mode-tab').forEach((t) => {
+            t.classList.remove('active');
+            t.setAttribute('aria-selected', 'false');
+          });
+          tab.classList.add('active');
+          tab.setAttribute('aria-selected', 'true');
+          renderHeroMode(tab.dataset.mode);
+        });
+      });
+      document.getElementById('heroModePlayBtn').addEventListener('click', () => {
+        MODE_INFO[currentHeroMode].sound();
+      });
+      renderHeroMode('acappella');
+
+      /* ---------------------------------------------------------------
+         Card 1: Workspace Anatomy
+         --------------------------------------------------------------- */
+      const ZONES = {
+        header: {
+          title: '상단 헤더 막대 (HeaderBar & TransportControls)',
+          desc: '프로젝트 전체 설정과 재생·녹음 제어가 모여 있습니다. 화면이 좁아지면 라벨이 자동으로 줄거나 균형 있게 2~3줄로 나뉩니다.',
+          items: [
+            '새로 만들기 / 열기(Ctrl+O: .acs.json, .mid, .musicxml) / 저장(Ctrl+S)',
+            '내보내기(WAV 스템, PDF 인쇄, MIDI/XML, 번들) 및 팀 폴더(Drive 협업)',
+            '재생(Enter), 일시정지/이어듣기(Space), 정지, 녹음, 전체/솔로/연습 모드, 메트로놈, 오디오/비디오 녹음 선택',
+            '템포(BPM), 박자, 조표, 마디 수(+/-), UI 언어 전환(한국어 / English)',
+          ],
+        },
+        sidebar: {
+          title: '좌측 성부 & 믹서 사이드바 (VoiceSidebar & VoiceMixer)',
+          desc: '각 성부 또는 악기 파트를 드래그해 순서를 바꾸고, 성부별 재생 소스와 음향 설정을 다룹니다.',
+          items: [
+            'S(솔로) · M(뮤트) · 볼륨 슬라이더 · MIDI 가이드 / 내 녹음(TAKE) 즉시 전환',
+            '녹음 후 나타나는 싱크 오프셋(-500 ~ +500ms, 더블클릭 시 0ms 초기화)',
+            '활성 성부의 음자리표, 권장 음역 설정(범위 이탈 시 빨간 경고 배지), 성부별 가이드 악기(GM 128종) 선택',
+            '하단 MIDI 가이드 음원 패널: GeneralUser GS 기본 사운드폰트 / 사용자 .sf2/.sf3 / 내장 신스 전환',
+          ],
+        },
+        stage: {
+          title: '중앙 무대 & 우측 편곡 도구 (MainStage & ToolsPanel)',
+          desc: '선택한 작업 목적에 맞게 중앙 탭을 전환하고, 우측 서랍에서 편곡·검사·보정 도구를 열어 작업할 수 있습니다.',
+          items: [
+            '악보 편집: 모든 성부를 한 줄로 이어 그리며 마디 단위로 빠르게 렌더링',
+            '파트 집중: 선택한 성부만 1.3배 크기로 확대해 가창/연주 연습에 활용',
+            '합창 그리드: 비디오 테이크를 1~3x3 격자로 동기화 재생 및 타일별 솔로/뮤트',
+            '우측 편곡 도구: MP3 멜로디 / 자동 화음 / 화성 검사 / 녹음 보정 (닫아도 진행 작업 유지)',
+          ],
+        },
+        footer: {
+          title: '하단 입력 도구줄 (InputToolbar / SamulToolbar)',
+          desc: '현재 커서 위치에 음표나 기호를 빠르게 입력하고 상태 메시지와 마디·박·음높이를 확인하는 작업대입니다.',
+          items: [
+            '오선 모드: 음표 길이(1~6), 쉼표(R), 임시표(+/-/=), 점(.), 붙임줄(T), 슬러(S), 가사(L)',
+            '표현 기호 팝업: 셈여림(pp~ff), 기타 기호(cresc., sf, 악센트), 도돌이표(|: :|, 1·2번, D.S./D.C.), 연주 지시(페르마타, 카에수라, Solo/Tutti, 리허설 마크)',
+            '사물놀이 모드: 악기별 타법 버튼(1~9), 반 칸(/), 강세(▲▼), 음영(-), 대/중/소 배지, 가락·장단 머리 설정, 구음/부호 전환',
+          ],
+        },
+      };
+
+      function selectZone(zone) {
+        document.querySelectorAll('.ana-zone').forEach((z) => z.classList.toggle('active', z.dataset.zone === zone));
+        document.querySelectorAll('[data-zone-btn]').forEach((b) => b.classList.toggle('on', b.dataset.zoneBtn === zone));
+        const z = ZONES[zone];
+        document.getElementById('anatomyDetail').innerHTML =
+          `<h4>${z.title}</h4><p style="margin:0;color:var(--text-muted);">${z.desc}</p><ul>${z.items.map((x) => `<li>${x}</li>`).join('')}</ul>`;
+      }
+      document.querySelectorAll('.ana-zone').forEach((el) => {
+        el.addEventListener('click', () => {
+          selectZone(el.dataset.zone);
+          markTried(1);
+        });
+      });
+      document.querySelectorAll('[data-zone-btn]').forEach((el) => {
+        el.addEventListener('click', () => {
+          selectZone(el.dataset.zoneBtn);
+          markTried(1);
+        });
+      });
+      selectZone('header');
+
+      /* ---------------------------------------------------------------
+         Card 2: Interactive NWC Staff Playground
+         --------------------------------------------------------------- */
+      const STEPS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
+      const STEP_SEMITONE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+      const DUR_TICKS = { w: 384, h: 192, q: 96, '8': 48, '16': 24, '32': 12 };
+      const DUR_LABEL = { w: '1/1', h: '1/2', q: '1/4', '8': '1/8', '16': '1/16', '32': '1/32' };
+
+      function pitchMidi(p) {
+        return (p.octave + 1) * 12 + STEP_SEMITONE[p.step] + (p.alter || 0);
+      }
+      function diatonicVal(p) {
+        return p.octave * 7 + STEPS.indexOf(p.step);
+      }
+      function shiftDiatonic(p, delta) {
+        const idx = diatonicVal(p) + delta;
+        const octave = Math.floor(idx / 7);
+        const step = STEPS[((idx % 7) + 7) % 7];
+        return { step, octave, alter: 0 };
+      }
+      function pitchName(p) {
+        const a = p.alter === 1 ? '#' : p.alter === -1 ? 'b' : '';
+        return `${p.step}${a}${p.octave}`;
+      }
+
+      const staffState = {
+        cursorPitch: { step: 'E', octave: 5, alter: 0 },
+        dur: 'q',
+        restMode: false,
+        kbEnabled: true,
+        events: [
+          { kind: 'note', pitch: { step: 'E', octave: 5, alter: 0 }, dur: 'q', dots: 0, tie: false, lyric: 'Sing' },
+          { kind: 'note', pitch: { step: 'D', octave: 5, alter: 0 }, dur: 'q', dots: 0, tie: false, lyric: 'a' },
+          { kind: 'note', pitch: { step: 'C', octave: 5, alter: 0 }, dur: 'h', dots: 0, tie: false, lyric: 'song' },
+        ],
+        history: [],
+        playTimer: null,
+        playingIdx: -1,
+      };
+
+      function saveStaffUndo() {
+        staffState.history.push(JSON.stringify(staffState.events));
+        if (staffState.history.length > 40) staffState.history.shift();
+      }
+
+      function eventTicks(ev) {
+        const base = DUR_TICKS[ev.dur];
+        return ev.dots === 1 ? base * 1.5 : ev.dots === 2 ? base * 1.75 : base;
+      }
+
+      function setStaffStatus(msg, isWarn) {
+        const el = document.getElementById('staffStatus');
+        el.textContent = msg;
+        el.className = 'status-msg ' + (isWarn ? 'warn' : 'ok');
+      }
+
+      function renderStaff() {
+        const svg = document.getElementById('staffSvg');
+        const yBottom = 86; // E4 bottom line
+        const stepPx = 5.5; // half space
+        const e4Dia = diatonicVal({ step: 'E', octave: 4 });
+
+        const yOf = (p) => yBottom - (diatonicVal(p) - e4Dia) * stepPx;
+
+        let html = '';
+        // 5 staff lines: E4, G4, B4, D5, F5 -> y = 86, 75, 64, 53, 42
+        for (let i = 0; i < 5; i++) {
+          const y = yBottom - i * 11;
+          html += `<line x1="16" y1="${y}" x2="644" y2="${y}" stroke="#64748B" stroke-width="1.2" />`;
+        }
+        // Barlines (start, middle 4/4, end)
+        html += `<line x1="16" y1="42" x2="16" y2="86" stroke="#1E293B" stroke-width="2" />`;
+        html += `<line x1="644" y1="42" x2="644" y2="86" stroke="#1E293B" stroke-width="2.5" />`;
+
+        // Clef + 4/4
+        html += `<text x="24" y="81" font-size="40" fill="#1E293B" font-family="serif">𝄞</text>`;
+        html += `<text x="58" y="61" font-size="18" font-weight="700" fill="#1E293B" font-family="serif">4</text>`;
+        html += `<text x="58" y="83" font-size="18" font-weight="700" fill="#1E293B" font-family="serif">4</text>`;
+
+        let x = 96;
+        let ticksSoFar = 0;
+        let barLineDrawn = false;
+        let outCount = 0;
+
+        staffState.events.forEach((ev, idx) => {
+          const t = eventTicks(ev);
+          if (!barLineDrawn && ticksSoFar >= 384) {
+            html += `<line x1="${x - 16}" y1="42" x2="${x - 16}" y2="86" stroke="#1E293B" stroke-width="1.6" />`;
+            barLineDrawn = true;
+          }
+          if (idx === staffState.playingIdx) {
+            html += `<rect x="${x - 14}" y="22" width="28" height="92" rx="4" fill="rgba(59,130,246,0.18)" />`;
+          }
+
+          if (ev.kind === 'rest') {
+            const sym = ev.dur === 'w' || ev.dur === 'h' ? '▬' : ev.dur === 'q' ? '𝄽' : '𝄾';
+            const ry = ev.dur === 'w' ? 56 : ev.dur === 'h' ? 63 : 69;
+            html += `<text x="${x}" y="${ry}" text-anchor="middle" font-size="${ev.dur === 'w' || ev.dur === 'h' ? 14 : 26}" fill="#1E293B">${sym}</text>`;
+            if (ev.dots > 0) html += `<circle cx="${x + 12}" cy="60" r="2.2" fill="#1E293B" />`;
+          } else {
+            const y = yOf(ev.pitch);
+            const midi = pitchMidi(ev.pitch);
+            const outOfRange = midi < 60 || midi > 81; // Soprano C4..A5
+            if (outOfRange) outCount++;
+            const color = outOfRange ? '#DC2626' : '#0F172A';
+
+            // Ledger lines if below E4 (y > 86) or above F5 (y < 42)
+            if (y >= 96) {
+              for (let ly = 97; ly <= y + 1; ly += 11) {
+                html += `<line x1="${x - 11}" y1="${ly}" x2="${x + 11}" y2="${ly}" stroke="${color}" stroke-width="1.2" />`;
+              }
+            }
+            if (y <= 32) {
+              for (let ly = 31; ly >= y - 1; ly -= 11) {
+                html += `<line x1="${x - 11}" y1="${ly}" x2="${x + 11}" y2="${ly}" stroke="${color}" stroke-width="1.2" />`;
+              }
+            }
+
+            if (outOfRange) {
+              html += `<polygon points="${x},16 ${x - 4.5},23 ${x + 4.5},23" fill="#DC2626" />`;
+            }
+
+            // Accidental
+            if (ev.pitch.alter === 1) html += `<text x="${x - 16}" y="${y + 5}" font-size="16" fill="${color}">♯</text>`;
+            if (ev.pitch.alter === -1) html += `<text x="${x - 16}" y="${y + 5}" font-size="16" fill="${color}">♭</text>`;
+
+            // Notehead
+            const hollow = ev.dur === 'w' || ev.dur === 'h';
+            html += `<ellipse cx="${x}" cy="${y}" rx="6.5" ry="4.6" transform="rotate(-16 ${x} ${y})" fill="${hollow ? '#FAF9F6' : color}" stroke="${color}" stroke-width="1.8" />`;
+
+            // Stem
+            if (ev.dur !== 'w') {
+              const stemDown = y <= 64;
+              const sx = stemDown ? x - 6 : x + 6;
+              const sy2 = stemDown ? y + 28 : y - 28;
+              html += `<line x1="${sx}" y1="${y}" x2="${sx}" y2="${sy2}" stroke="${color}" stroke-width="1.6" />`;
+              if (ev.dur === '8' || ev.dur === '16' || ev.dur === '32') {
+                const dir = stemDown ? -1 : 1;
+                html += `<path d="M ${sx} ${sy2} Q ${sx + 10} ${sy2 + 7 * dir} ${sx + 7} ${sy2 + 15 * dir}" fill="none" stroke="${color}" stroke-width="1.7" />`;
+                if (ev.dur === '16' || ev.dur === '32') {
+                  html += `<path d="M ${sx} ${sy2 + 5 * dir} Q ${sx + 10} ${sy2 + 12 * dir} ${sx + 7} ${sy2 + 20 * dir}" fill="none" stroke="${color}" stroke-width="1.7" />`;
+                }
+              }
+            }
+
+            // Dots
+            for (let d = 0; d < ev.dots; d++) {
+              html += `<circle cx="${x + 12 + d * 6}" cy="${y - 2}" r="2.1" fill="${color}" />`;
+            }
+
+            // Tie arc to next
+            if (ev.tie && idx < staffState.events.length - 1) {
+              const nextEv = staffState.events[idx + 1];
+              if (nextEv.kind === 'note' && pitchMidi(nextEv.pitch) === midi) {
+                const curveDir = y <= 64 ? -14 : 14;
+                html += `<path d="M ${x + 5} ${y + (curveDir > 0 ? 5 : -5)} Q ${x + 25} ${y + curveDir} ${x + 45} ${y + (curveDir > 0 ? 5 : -5)}" fill="none" stroke="#1E293B" stroke-width="1.5" />`;
+              }
+            }
+
+            // Lyric
+            if (ev.lyric) {
+              html += `<text x="${x}" y="128" text-anchor="middle" font-size="12" font-weight="600" fill="#1E293B">${ev.lyric}</text>`;
+            }
+          }
+
+          ticksSoFar += t;
+          x += ev.dur === 'w' ? 76 : ev.dur === 'h' ? 62 : ev.dur === 'q' ? 48 : 38;
+        });
+
+        // Cursor vertical line + ghost note
+        const cy = yOf(staffState.cursorPitch);
+        const cx = Math.min(622, x);
+        html += `<line x1="${cx}" y1="30" x2="${cx}" y2="96" stroke="#2563EB" stroke-width="2" stroke-dasharray="3 2" />`;
+        if (!staffState.restMode) {
+          html += `<ellipse cx="${cx}" cy="${cy}" rx="5.5" ry="3.8" fill="rgba(59,130,246,0.32)" stroke="#2563EB" stroke-width="1.3" />`;
+        }
+
+        // Overfull bar warning line
+        if (ticksSoFar > 768) {
+          html += `<line x1="16" y1="34" x2="644" y2="34" stroke="#EF4444" stroke-width="2" />`;
+        }
+
+        svg.innerHTML = html;
+
+        const barNum = Math.floor(ticksSoFar / 384) + 1;
+        const beatNum = ((ticksSoFar % 384) / 96 + 1).toFixed(2).replace(/\.00$/, '');
+        document.getElementById('staffBeatInfo').textContent =
+          `소프라노(C4~A5) · ${barNum}마디 ${beatNum}박 · 음높이 ${staffState.restMode ? '쉼표' : pitchName(staffState.cursorPitch)} · 길이 ${DUR_LABEL[staffState.dur]}`;
+
+        if (outCount > 0) {
+          setStaffStatus(`소프라노의 권장 음역(C4~A5)을 벗어난 음표가 ${outCount}개 있습니다.`, true);
+        }
+      }
+
+      function insertStaffEvent(dur) {
+        if (staffState.events.length >= 12) {
+          setStaffStatus('미니 체험판은 최대 12개 이벤트까지 표시합니다.', true);
+          return;
+        }
+        saveStaffUndo();
+        const d = dur || staffState.dur;
+        if (staffState.restMode) {
+          staffState.events.push({ kind: 'rest', dur: d, dots: 0, tie: false });
+          setStaffStatus(`${DUR_LABEL[d]} 쉼표를 입력했습니다.`, false);
+        } else {
+          const p = { ...staffState.cursorPitch };
+          staffState.events.push({ kind: 'note', pitch: p, dur: d, dots: 0, tie: false, lyric: '' });
+          playTone(pitchMidi(p), null, 0.25, 0.14);
+          setStaffStatus(`${pitchName(p)} (${DUR_LABEL[d]}) 음표를 입력했습니다.`, false);
+        }
+        markTried(2);
+        renderStaff();
+      }
+
+      function shiftCursor(delta) {
+        staffState.cursorPitch = shiftDiatonic(staffState.cursorPitch, delta);
+        playTone(pitchMidi(staffState.cursorPitch), null, 0.16, 0.09);
+        markTried(2);
+        renderStaff();
+      }
+
+      function modifyLastNote(fn) {
+        const last = staffState.events[staffState.events.length - 1];
+        if (!last) return;
+        saveStaffUndo();
+        fn(last);
+        if (last.kind === 'note') playTone(pitchMidi(last.pitch), null, 0.2, 0.12);
+        markTried(2);
+        renderStaff();
+      }
+
+      document.querySelectorAll('[data-dur]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('[data-dur]').forEach((x) => x.classList.remove('on'));
+          b.classList.add('on');
+          staffState.dur = b.dataset.dur;
+          insertStaffEvent(staffState.dur);
+        });
+      });
+
+      document.getElementById('staffUpBtn').addEventListener('click', () => shiftCursor(1));
+      document.getElementById('staffDownBtn').addEventListener('click', () => shiftCursor(-1));
+      document.getElementById('staffInsertBtn').addEventListener('click', () => insertStaffEvent());
+      document.getElementById('staffRestBtn').addEventListener('click', () => {
+        staffState.restMode = !staffState.restMode;
+        document.getElementById('staffRestBtn').classList.toggle('on', staffState.restMode);
+        markTried(2);
+        renderStaff();
+      });
+      document.getElementById('staffSharpBtn').addEventListener('click', () => {
+        modifyLastNote((e) => {
+          if (e.kind === 'note') e.pitch.alter = e.pitch.alter === 1 ? 0 : 1;
+        });
+      });
+      document.getElementById('staffFlatBtn').addEventListener('click', () => {
+        modifyLastNote((e) => {
+          if (e.kind === 'note') e.pitch.alter = e.pitch.alter === -1 ? 0 : -1;
+        });
+      });
+      document.getElementById('staffDotBtn').addEventListener('click', () => {
+        modifyLastNote((e) => {
+          e.dots = (e.dots + 1) % 3;
+        });
+      });
+      document.getElementById('staffTieBtn').addEventListener('click', () => {
+        const len = staffState.events.length;
+        if (len < 2) {
+          setStaffStatus('앞뒤 음표가 2개 이상 있어야 붙임줄을 시험할 수 있습니다.', true);
+          return;
+        }
+        const prev = staffState.events[len - 2];
+        const cur = staffState.events[len - 1];
+        if (prev.kind !== 'note' || cur.kind !== 'note' || pitchMidi(prev.pitch) !== pitchMidi(cur.pitch)) {
+          setStaffStatus('붙임줄은 같은 높이의 인접한 두 음표끼리만 이을 수 있습니다.', true);
+          return;
+        }
+        saveStaffUndo();
+        prev.tie = !prev.tie;
+        markTried(2);
+        renderStaff();
+        setStaffStatus(prev.tie ? '붙임줄로 이었습니다.' : '붙임줄을 해제했습니다.', false);
+      });
+      document.getElementById('staffDelBtn').addEventListener('click', () => {
+        if (!staffState.events.length) return;
+        saveStaffUndo();
+        staffState.events.pop();
+        markTried(2);
+        renderStaff();
+      });
+      document.getElementById('staffUndoBtn').addEventListener('click', () => {
+        const snap = staffState.history.pop();
+        if (!snap) return;
+        staffState.events = JSON.parse(snap);
+        setStaffStatus('실행 취소했습니다.', false);
+        renderStaff();
+      });
+      document.getElementById('staffClearBtn').addEventListener('click', () => {
+        saveStaffUndo();
+        staffState.events = [];
+        setStaffStatus('악보를 비웠습니다. 1~5 키나 버튼으로 새로 입력해보세요.', false);
+        renderStaff();
+      });
+      document.getElementById('staffDemoBtn').addEventListener('click', () => {
+        saveStaffUndo();
+        staffState.events = [
+          { kind: 'note', pitch: { step: 'E', octave: 5, alter: 0 }, dur: 'q', dots: 0, tie: false, lyric: 'Sing' },
+          { kind: 'note', pitch: { step: 'D', octave: 5, alter: 0 }, dur: 'q', dots: 0, tie: false, lyric: 'a' },
+          { kind: 'note', pitch: { step: 'C', octave: 5, alter: 0 }, dur: 'h', dots: 0, tie: false, lyric: 'song' },
+          { kind: 'note', pitch: { step: 'D', octave: 5, alter: 0 }, dur: 'q', dots: 1, tie: false, lyric: 'of' },
+          { kind: 'note', pitch: { step: 'E', octave: 5, alter: 0 }, dur: '8', dots: 0, tie: false, lyric: 'the' },
+          { kind: 'note', pitch: { step: 'D', octave: 5, alter: 0 }, dur: 'h', dots: 0, tie: false, lyric: 'night' },
+        ];
+        markTried(2);
+        renderStaff();
+      });
+      document.getElementById('staffLyricApply').addEventListener('click', () => {
+        const input = document.getElementById('staffLyricInput');
+        modifyLastNote((e) => {
+          if (e.kind === 'note') e.lyric = input.value.trim();
+        });
+        input.value = '';
+      });
+      document.getElementById('staffLyricInput').addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter') {
+          document.getElementById('staffLyricApply').click();
+        }
+      });
+
+      document.getElementById('staffPlayBtn').addEventListener('click', () => {
+        if (!staffState.events.length) return;
+        markTried(2);
+        const ctx = getAudio();
+        let t = ctx.currentTime + 0.04;
+        const secPerTick = 60 / 96 / 96; // 96 BPM
+        clearTimeout(staffState.playTimer);
+        staffState.events.forEach((ev, idx) => {
+          const ticks = eventTicks(ev);
+          const durSec = ticks * secPerTick;
+          const prevTie = idx > 0 && staffState.events[idx - 1].tie;
+          if (ev.kind === 'note' && !prevTie) {
+            let playDur = durSec;
+            let k = idx;
+            while (staffState.events[k]?.tie && staffState.events[k + 1]?.kind === 'note') {
+              k++;
+              playDur += eventTicks(staffState.events[k]) * secPerTick;
+            }
+            playTone(pitchMidi(ev.pitch), t, playDur * 0.94, 0.15);
+          }
+          const delayMs = (t - ctx.currentTime) * 1000;
+          setTimeout(() => {
+            staffState.playingIdx = idx;
+            renderStaff();
+          }, Math.max(0, delayMs));
+          t += durSec;
+        });
+        staffState.playTimer = setTimeout(() => {
+          staffState.playingIdx = -1;
+          renderStaff();
+        }, Math.max(0, (t - ctx.currentTime) * 1000 + 60));
+      });
+
+      const kbBtn = document.getElementById('kbFocusBtn');
+      const wrap = document.getElementById('staffCanvasWrap');
+      kbBtn.addEventListener('click', () => {
+        staffState.kbEnabled = !staffState.kbEnabled;
+        kbBtn.classList.toggle('on', staffState.kbEnabled);
+        kbBtn.textContent = staffState.kbEnabled ? '키보드 입력 활성화됨' : '키보드 입력 꺼짐';
+        wrap.classList.toggle('kb-ready', staffState.kbEnabled);
+        if (staffState.kbEnabled) wrap.focus();
+      });
+
+      wrap.addEventListener('keydown', (e) => {
+        if (!staffState.kbEnabled) return;
+        const k = e.key;
+        const map = { '1': 'w', '2': 'h', '3': 'q', '4': '8', '5': '16' };
+        if (map[k]) {
+          e.preventDefault();
+          staffState.dur = map[k];
+          document.querySelectorAll('[data-dur]').forEach((b) => b.classList.toggle('on', b.dataset.dur === staffState.dur));
+          insertStaffEvent(staffState.dur);
+        } else if (k === 'ArrowUp') {
+          e.preventDefault();
+          shiftCursor(e.ctrlKey ? 7 : 1);
+        } else if (k === 'ArrowDown') {
+          e.preventDefault();
+          shiftCursor(e.ctrlKey ? -7 : -1);
+        } else if (k === 'r' || k === 'R') {
+          e.preventDefault();
+          document.getElementById('staffRestBtn').click();
+        } else if (k === '#' || k === '+') {
+          e.preventDefault();
+          document.getElementById('staffSharpBtn').click();
+        } else if (k === 'b' || k === '-') {
+          e.preventDefault();
+          document.getElementById('staffFlatBtn').click();
+        } else if (k === 'n' || k === '=') {
+          e.preventDefault();
+          modifyLastNote((ev) => {
+            if (ev.kind === 'note') ev.pitch.alter = 0;
+          });
+        } else if (k === '.') {
+          e.preventDefault();
+          document.getElementById('staffDotBtn').click();
+        } else if (k === 't' || k === 'T' || k === '/') {
+          e.preventDefault();
+          document.getElementById('staffTieBtn').click();
+        } else if (k === 'l' || k === 'L') {
+          e.preventDefault();
+          document.getElementById('staffLyricInput').focus();
+        } else if (k === 'Backspace') {
+          e.preventDefault();
+          document.getElementById('staffDelBtn').click();
+        } else if (e.ctrlKey && (k === 'z' || k === 'Z')) {
+          e.preventDefault();
+          document.getElementById('staffUndoBtn').click();
+        } else if (k === ' ') {
+          e.preventDefault();
+          document.getElementById('staffPlayBtn').click();
+        }
+      });
+
+      renderStaff();
+
+      /* ---------------------------------------------------------------
+         Card 3: Dynamics & Repeats
+         --------------------------------------------------------------- */
+      const DYN_DATA = [
+        { id: 'ppp', db: -18, desc: 'ppp (pianississimo): 아주 매우 여리게 (-18 dB)' },
+        { id: 'pp', db: -14, desc: 'pp (pianissimo): 매우 여리게 (-14 dB)' },
+        { id: 'p', db: -9, desc: 'p (piano): 여리게, 반주 기본 크기 (-9 dB)' },
+        { id: 'mp', db: -4.5, desc: 'mp (mezzo piano): 조금 여리게 (-4.5 dB)' },
+        { id: 'mf', db: 0, desc: 'mf (mezzo forte): 합주 기준 보통 세기 (0 dB)' },
+        { id: 'f', db: 3.5, desc: 'f (forte): 세게, 울림을 키워 연주 (+3.5 dB)' },
+        { id: 'ff', db: 6.5, desc: 'ff (fortissimo): 매우 세게 (+6.5 dB)' },
+        { id: 'fff', db: 9, desc: 'fff (fortississimo): 아주 매우 세게 (+9 dB)' },
+      ];
+      let activeDyn = DYN_DATA[4];
+      const dynGrid = document.getElementById('dynGrid');
+      DYN_DATA.forEach((d) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'dyn-btn' + (d.id === 'mf' ? ' active' : '');
+        btn.innerHTML = `<span class="dyn-sym">${d.id}</span><span class="dyn-db">${d.db > 0 ? '+' : ''}${d.db} dB</span>`;
+        btn.addEventListener('click', () => {
+          activeDyn = d;
+          dynGrid.querySelectorAll('.dyn-btn').forEach((x) => x.classList.remove('active'));
+          btn.classList.add('active');
+          document.getElementById('dynDesc').textContent = d.desc;
+          markTried(3);
+          playDynPhrase(d.db);
+        });
+        dynGrid.appendChild(btn);
+      });
+
+      function playDynPhrase(db) {
+        const gain = 0.11 * Math.pow(10, db / 20);
+        const ctx = getAudio();
+        const t = ctx.currentTime + 0.02;
+        [64, 67, 69, 72].forEach((m, i) => playTone(m, t + i * 0.22, 0.2, Math.min(0.45, gain)));
+      }
+
+      document.getElementById('dynHearBtn').addEventListener('click', () => {
+        markTried(3);
+        playDynPhrase(activeDyn.db);
+      });
+
+      const REPEAT_PRESETS = {
+        ending: {
+          bars: [
+            { num: 1, top: '‖:', bot: '' },
+            { num: 2, top: '', bot: '' },
+            { num: 3, top: '1. ────', bot: ':‖' },
+            { num: 4, top: '2. ────', bot: '' },
+            { num: 5, top: '', bot: '' },
+            { num: 6, top: '', bot: '' },
+          ],
+          order: [0, 1, 2, 0, 1, 3, 4, 5],
+        },
+        ds: {
+          bars: [
+            { num: 1, top: '', bot: '' },
+            { num: 2, top: '𝄋', bot: '' },
+            { num: 3, top: '', bot: 'To Coda ⊕' },
+            { num: 4, top: '', bot: 'D.S. al Coda' },
+            { num: 5, top: '⊕', bot: '' },
+            { num: 6, top: '', bot: '' },
+          ],
+          order: [0, 1, 2, 3, 1, 2, 4, 5],
+        },
+        dc: {
+          bars: [
+            { num: 1, top: '‖:', bot: '' },
+            { num: 2, top: '', bot: ':‖' },
+            { num: 3, top: '', bot: 'Fine' },
+            { num: 4, top: '', bot: '' },
+            { num: 5, top: '', bot: 'D.C. al Fine' },
+            { num: 6, top: '', bot: '(미연주)' },
+          ],
+          order: [0, 1, 0, 1, 2, 3, 4, 0, 1, 2],
+        },
+      };
+
+      let activeRepPreset = 'ending';
+      let repAnimTimer = null;
+      function renderRepeatBars(highlightBarIdx) {
+        const p = REPEAT_PRESETS[activeRepPreset];
+        const wrapBars = document.getElementById('repeatBars');
+        wrapBars.innerHTML = p.bars
+          .map(
+            (b, i) => `
+          <div class="rbar ${highlightBarIdx === i ? 'playing' : ''}">
+            <div class="rbar-top">${b.top || '&nbsp;'}</div>
+            <div class="rbar-num">${b.num}마디</div>
+            <div class="rbar-bot">${b.bot || '&nbsp;'}</div>
+          </div>`,
+          )
+          .join('');
+        document.getElementById('repeatOrderText').textContent = p.order.map((x) => x + 1).join(' → ');
+      }
+
+      document.querySelectorAll('[data-rep-preset]').forEach((b) => {
+        b.addEventListener('click', () => {
+          clearInterval(repAnimTimer);
+          activeRepPreset = b.dataset.repPreset;
+          document.querySelectorAll('[data-rep-preset]').forEach((x) => x.classList.toggle('on', x === b));
+          markTried(3);
+          renderRepeatBars(-1);
+        });
+      });
+
+      document.getElementById('repPlayBtn').addEventListener('click', () => {
+        clearInterval(repAnimTimer);
+        markTried(3);
+        const order = REPEAT_PRESETS[activeRepPreset].order;
+        let step = 0;
+        const tick = () => {
+          if (step >= order.length) {
+            clearInterval(repAnimTimer);
+            renderRepeatBars(-1);
+            return;
+          }
+          const barIdx = order[step];
+          renderRepeatBars(barIdx);
+          playTone(60 + barIdx * 2, null, 0.2, 0.1);
+          step++;
+        };
+        tick();
+        repAnimTimer = setInterval(tick, 340);
+      });
+      renderRepeatBars(-1);
+
+      /* ---------------------------------------------------------------
+         Card 4: Samulnori Interactive Grid
+         --------------------------------------------------------------- */
+      const SAMUL_STROKES = {
+        kkwaenggwari: [
+          { code: 60, syl: '갱', sym: '○', key: '1', sound: 'gaeng' },
+          { code: 61, syl: '갠', sym: '●', key: '2', sound: 'gaengMute' },
+          { code: 62, syl: '갯', sym: '●', key: '3', sound: 'gaengMute' },
+          { code: 63, syl: '개', sym: 'ㆍ', key: '4', sound: 'gaeng' },
+          { code: 65, syl: '듭', sym: 'ㆍ', key: '6', sound: 'gaengMute' },
+          { code: 67, syl: '지', sym: '×', key: '8', sound: 'gaengMute' },
+        ],
+        jing: [{ code: 70, syl: '징', sym: '◎', key: '1', sound: 'jing' }],
+        janggu: [
+          { code: 72, syl: '덩', sym: 'Φ', key: '1', sound: ['gung', 'tta'] },
+          { code: 73, syl: '궁', sym: '○', key: '2', sound: 'gung' },
+          { code: 74, syl: '따', sym: 'ㅣ', key: '3', sound: 'tta' },
+          { code: 75, syl: '딱', sym: 'ㅣ', key: '4', sound: 'tta' },
+          { code: 76, syl: '더', sym: 'Φ', key: '5', sound: ['gung', 'tta'] },
+          { code: 77, syl: '구', sym: '○', key: '6', sound: 'gung' },
+          { code: 78, syl: '다', sym: 'ㅣ', key: '7', sound: 'tta' },
+        ],
+        buk: [
+          { code: 84, syl: '둥', sym: '○', key: '1', sound: 'buk' },
+          { code: 85, syl: '두', sym: 'ㆍ', key: '2', sound: 'buk' },
+          { code: 86, syl: '딱', sym: '×', key: '3', sound: 'bukRim' },
+        ],
+      };
+      const INST_META = [
+        { id: 'kkwaenggwari', name: '꽹과리' },
+        { id: 'jing', name: '징' },
+        { id: 'janggu', name: '장구' },
+        { id: 'buk', name: '북' },
+      ];
+      const DYN_KO = { dae: '대', jung: '중', so: '소' };
+
+      function emptySamulRows() {
+        return {
+          kkwaenggwari: Array.from({ length: 12 }, () => ({ a: null, b: null, half: false, shade: false, acc: false, dyn: null })),
+          jing: Array.from({ length: 12 }, () => ({ a: null, b: null, half: false, shade: false, acc: false, dyn: null })),
+          janggu: Array.from({ length: 12 }, () => ({ a: null, b: null, half: false, shade: false, acc: false, dyn: null })),
+          buk: Array.from({ length: 12 }, () => ({ a: null, b: null, half: false, shade: false, acc: false, dyn: null })),
+        };
+      }
+
+      const samulState = {
+        inst: 'janggu',
+        cell: 0,
+        part: 0, // 0 or 1 when half mode
+        halfMode: false,
+        notation: 'syllable', // 'syllable' | 'symbol'
+        playCell: -1,
+        playTimer: null,
+        rows: emptySamulRows(),
+      };
+
+      function loadJajinmoriPreset() {
+        const r = emptySamulRows();
+        // Classic 12-cell feel
+        r.jing[0].a = 70;
+        r.kkwaenggwari[0].a = 60; r.kkwaenggwari[2].a = 63; r.kkwaenggwari[3].a = 60; r.kkwaenggwari[5].a = 61;
+        r.kkwaenggwari[6].a = 60; r.kkwaenggwari[8].a = 63; r.kkwaenggwari[9].a = 60; r.kkwaenggwari[10].a = 61; r.kkwaenggwari[11].a = 63;
+        r.janggu[0].a = 72; r.janggu[0].dyn = 'dae';
+        r.janggu[2].a = 78; r.janggu[3].a = 73; r.janggu[3].shade = true;
+        r.janggu[5].a = 74; r.janggu[6].a = 73; r.janggu[6].shade = true;
+        r.janggu[8].a = 74; r.janggu[9].a = 72; r.janggu[10].a = 74; r.janggu[11].a = 78;
+        r.buk[0].a = 84; r.buk[3].a = 84; r.buk[6].a = 85; r.buk[9].a = 84; r.buk[11].a = 86;
+        samulState.rows = r;
+      }
+      loadJajinmoriPreset();
+
+      function strokeByCode(code) {
+        for (const list of Object.values(SAMUL_STROKES)) {
+          const hit = list.find((s) => s.code === code);
+          if (hit) return hit;
+        }
+        return null;
+      }
+
+      function triggerStrokeAudio(st, when, gainMult) {
+        if (!st) return;
+        const arr = Array.isArray(st.sound) ? st.sound : [st.sound];
+        arr.forEach((s) => playSamulSound(s, when, gainMult ?? 0.85));
+      }
+
+      function renderSamulToolbar() {
+        const bar = document.getElementById('samulStrokeBar');
+        const list = SAMUL_STROKES[samulState.inst];
+        bar.innerHTML = `<span style="font-size:0.72rem;color:var(--text-muted);margin-right:2px;">타법:</span>` +
+          list.map((s) => {
+            const label = samulState.notation === 'symbol' ? s.sym : s.syl;
+            return `<button type="button" class="btn" data-scode="${s.code}">${label} <kbd>${s.key}</kbd></button>`;
+          }).join('');
+        bar.querySelectorAll('[data-scode]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const code = Number(b.dataset.scode);
+            const cellObj = samulState.rows[samulState.inst][samulState.cell];
+            if (samulState.halfMode) {
+              cellObj.half = true;
+              if (samulState.part === 0) {
+                cellObj.a = code;
+                samulState.part = 1;
+              } else {
+                cellObj.b = code;
+                samulState.part = 0;
+                samulState.cell = (samulState.cell + 1) % 12;
+              }
+            } else {
+              cellObj.half = false;
+              cellObj.a = code;
+              cellObj.b = null;
+              samulState.cell = (samulState.cell + 1) % 12;
+            }
+            const st = strokeByCode(code);
+            triggerStrokeAudio(st, null, 0.9);
+            markTried(4);
+            renderSamulAll();
+          });
+        });
+      }
+
+      function renderSamulGrid() {
+        const wrapGrid = document.getElementById('samulGrid');
+        wrapGrid.innerHTML = INST_META.map((inst) => {
+          const row = samulState.rows[inst.id];
+          const cellsHtml = row.map((c, idx) => {
+            const isBeatStart = idx % 3 === 0 ? 'beat-start' : '';
+            const isBeatEnd = idx % 3 === 2 ? 'beat-end' : '';
+            const isSel = samulState.inst === inst.id && samulState.cell === idx ? 'selected' : '';
+            const isShaded = c.shade ? 'shaded' : '';
+            const isPlay = samulState.playCell === idx ? 'playhead' : '';
+            const dynHtml = c.dyn ? `<span class="samul-dyn">${DYN_KO[c.dyn]}</span>` : '';
+            const accHtml = c.acc ? `<span class="samul-acc">▲</span>` : '';
+            const txt = (code) => {
+              const s = code ? strokeByCode(code) : null;
+              return s ? (samulState.notation === 'symbol' ? s.sym : s.syl) : '';
+            };
+            const body = c.half
+              ? `<div class="samul-half"><span>${txt(c.a) || '·'}</span><span>${txt(c.b) || '·'}</span></div>`
+              : `<span>${txt(c.a)}</span>`;
+            return `<div class="samul-cell ${isBeatStart} ${isBeatEnd} ${isSel} ${isShaded} ${isPlay}" data-sinst="${inst.id}" data-scell="${idx}">${dynHtml}${accHtml}${body}</div>`;
+          }).join('');
+          return `<div class="samul-row"><div class="samul-inst-name">${inst.name}</div>${cellsHtml}</div>`;
+        }).join('');
+
+        wrapGrid.querySelectorAll('.samul-cell').forEach((cellEl) => {
+          cellEl.addEventListener('click', () => {
+            samulState.inst = cellEl.dataset.sinst;
+            samulState.cell = Number(cellEl.dataset.scell);
+            samulState.part = 0;
+            markTried(4);
+            renderSamulAll();
+          });
+        });
+      }
+
+      function renderSamulAll() {
+        renderSamulToolbar();
+        renderSamulGrid();
+        const instObj = INST_META.find((i) => i.id === samulState.inst);
+        document.getElementById('samulCursorInfo').textContent =
+          `${instObj.name} · ${samulState.cell + 1}칸${samulState.halfMode ? (samulState.part === 0 ? ' (앞 반 칸)' : ' (뒤 반 칸)') : ''}`;
+      }
+
+      document.getElementById('samulNotationBtn').addEventListener('click', (e) => {
+        samulState.notation = samulState.notation === 'syllable' ? 'symbol' : 'syllable';
+        e.currentTarget.textContent = samulState.notation === 'syllable' ? '표기: 구음' : '표기: 부호';
+        e.currentTarget.classList.toggle('on', samulState.notation === 'symbol');
+        markTried(4);
+        renderSamulAll();
+      });
+      document.getElementById('samulPresetBtn').addEventListener('click', () => {
+        loadJajinmoriPreset();
+        markTried(4);
+        renderSamulAll();
+      });
+      document.getElementById('samulClearBtn').addEventListener('click', () => {
+        samulState.rows = emptySamulRows();
+        markTried(4);
+        renderSamulAll();
+      });
+      document.getElementById('samulEmptyBtn').addEventListener('click', () => {
+        const c = samulState.rows[samulState.inst][samulState.cell];
+        c.a = null; c.b = null; c.half = false; c.acc = false;
+        markTried(4);
+        renderSamulAll();
+      });
+      document.getElementById('samulHalfBtn').addEventListener('click', (e) => {
+        samulState.halfMode = !samulState.halfMode;
+        samulState.part = 0;
+        e.currentTarget.classList.toggle('on', samulState.halfMode);
+        markTried(4);
+        renderSamulAll();
+      });
+      document.getElementById('samulUpBtn').addEventListener('click', () => {
+        const c = samulState.rows[samulState.inst][samulState.cell];
+        c.acc = !c.acc;
+        markTried(4);
+        renderSamulAll();
+      });
+      document.getElementById('samulShadeBtn').addEventListener('click', () => {
+        const c = samulState.rows[samulState.inst][samulState.cell];
+        c.shade = !c.shade;
+        markTried(4);
+        renderSamulAll();
+      });
+      document.querySelectorAll('[data-sdyn]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const c = samulState.rows[samulState.inst][samulState.cell];
+          c.dyn = c.dyn === b.dataset.sdyn ? null : b.dataset.sdyn;
+          markTried(4);
+          renderSamulAll();
+        });
+      });
+
+      document.getElementById('samulPlayBtn').addEventListener('click', () => {
+        clearInterval(samulState.playTimer);
+        markTried(4);
+        let step = 0;
+        const stepMs = 190;
+        const dynFactor = { dae: 1.0, jung: 0.78, so: 0.56 };
+        const instGain = { kkwaenggwari: 1, jing: 1, janggu: 1, buk: 1 };
+
+        const runStep = () => {
+          if (step >= 12) {
+            clearInterval(samulState.playTimer);
+            samulState.playCell = -1;
+            renderSamulGrid();
+            return;
+          }
+          samulState.playCell = step;
+          renderSamulGrid();
+          const ctx = getAudio();
+          const now = ctx.currentTime;
+          INST_META.forEach((im) => {
+            const c = samulState.rows[im.id][step];
+            if (c.dyn) instGain[im.id] = dynFactor[c.dyn];
+            const mult = instGain[im.id] * (c.acc ? 1.2 : 1);
+            if (c.a) triggerStrokeAudio(strokeByCode(c.a), now, mult);
+            if (c.half && c.b) triggerStrokeAudio(strokeByCode(c.b), now + stepMs / 2000, mult);
+          });
+          step++;
+        };
+        runStep();
+        samulState.playTimer = setInterval(runStep, stepMs);
+      });
+      renderSamulAll();
+
+      /* ---------------------------------------------------------------
+         Card 5: Interactive Choir Mixer & Overdub Simulator
+         --------------------------------------------------------------- */
+      const mixerState = {
+        mode: 'all', // all | solo | practice
+        metronome: false,
+        activeId: 'soprano',
+        playing: false,
+        loopTimer: null,
+        step: 0,
+        voices: [
+          { id: 'soprano', name: '소프라노', solo: false, muted: false, vol: 85, source: 'midi', hasTake: true, offsetMs: 0, notes: [76, 74, 72, 74] },
+          { id: 'alto', name: '알토', solo: false, muted: false, vol: 80, source: 'midi', hasTake: true, offsetMs: -25, notes: [72, 71, 67, 71] },
+          { id: 'tenor', name: '테너', solo: false, muted: false, vol: 78, source: 'midi', hasTake: false, offsetMs: 0, notes: [67, 67, 64, 67] },
+          { id: 'bass', name: '베이스', solo: false, muted: false, vol: 82, source: 'midi', hasTake: false, offsetMs: 0, notes: [48, 43, 48, 43] },
+        ],
+      };
+
+      function isVoiceAudible(v) {
+        if (mixerState.mode === 'solo') return v.id === mixerState.activeId;
+        if (mixerState.mode === 'practice') return v.id !== mixerState.activeId;
+        const anySolo = mixerState.voices.some((x) => x.solo);
+        if (anySolo) return v.solo;
+        return !v.muted;
+      }
+
+      function renderMixer() {
+        const list = document.getElementById('mixerList');
+        list.innerHTML = mixerState.voices.map((v) => {
+          const aud = isVoiceAudible(v);
+          const act = v.id === mixerState.activeId;
+          return `
+            <div class="mixer-row ${act ? 'active-voice' : ''} ${aud ? 'audible' : ''}" data-mvoice="${v.id}">
+              <div class="mixer-top">
+                <span class="mixer-name">${v.name} ${act ? '(선택됨)' : ''}</span>
+                <button type="button" class="sm-btn ${v.solo ? 'solo-on' : ''}" data-msolo="${v.id}" title="솔로">S</button>
+                <button type="button" class="sm-btn ${v.muted ? 'mute-on' : ''}" data-mmute="${v.id}" title="뮤트">M</button>
+                <input type="range" class="slider" min="0" max="100" value="${v.vol}" data-mvol="${v.id}" aria-label="${v.name} 볼륨" />
+                <div class="src-seg">
+                  <button type="button" class="${v.source === 'midi' ? 'on' : ''}" data-msrc="midi" data-mid="${v.id}">MIDI</button>
+                  <button type="button" class="${v.source === 'recording' ? 'on' : ''}" ${!v.hasTake ? 'disabled' : ''} data-msrc="recording" data-mid="${v.id}">TAKE</button>
+                </div>
+              </div>
+              ${v.hasTake ? `
+                <div class="mixer-sub">
+                  <span>녹음 테이크 보유 · 싱크 오프셋</span>
+                  <input type="range" class="slider" min="-500" max="500" step="10" value="${v.offsetMs}" data-moff="${v.id}" style="max-width:160px;accent-color:var(--emerald);" />
+                  <span style="font-family:var(--font-mono);color:#E2E8F0;">${v.offsetMs > 0 ? '+' : ''}${v.offsetMs} ms</span>
+                </div>
+              ` : `<div class="mixer-sub">녹음 없음 (MIDI 가이드 음원 사용)</div>`}
+            </div>
+          `;
+        }).join('');
+
+        list.querySelectorAll('.mixer-name').forEach((el) => {
+          el.addEventListener('click', () => {
+            mixerState.activeId = el.closest('[data-mvoice]').dataset.mvoice;
+            markTried(5);
+            renderMixer();
+          });
+        });
+        list.querySelectorAll('[data-msolo]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const v = mixerState.voices.find((x) => x.id === b.dataset.msolo);
+            v.solo = !v.solo;
+            markTried(5);
+            renderMixer();
+          });
+        });
+        list.querySelectorAll('[data-mmute]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const v = mixerState.voices.find((x) => x.id === b.dataset.mmute);
+            v.muted = !v.muted;
+            markTried(5);
+            renderMixer();
+          });
+        });
+        list.querySelectorAll('[data-mvol]').forEach((s) => {
+          s.addEventListener('input', () => {
+            const v = mixerState.voices.find((x) => x.id === s.dataset.mvol);
+            v.vol = Number(s.value);
+            markTried(5);
+          });
+        });
+        list.querySelectorAll('[data-msrc]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const v = mixerState.voices.find((x) => x.id === b.dataset.mid);
+            v.source = b.dataset.msrc;
+            markTried(5);
+            renderMixer();
+          });
+        });
+        list.querySelectorAll('[data-moff]').forEach((s) => {
+          s.addEventListener('input', () => {
+            const v = mixerState.voices.find((x) => x.id === s.dataset.moff);
+            v.offsetMs = Number(s.value);
+            markTried(5);
+            renderMixer();
+          });
+          s.addEventListener('dblclick', () => {
+            const v = mixerState.voices.find((x) => x.id === s.dataset.moff);
+            v.offsetMs = 0;
+            markTried(5);
+            renderMixer();
+          });
+        });
+      }
+
+      document.querySelectorAll('[data-pmode]').forEach((b) => {
+        b.addEventListener('click', () => {
+          mixerState.mode = b.dataset.pmode;
+          document.querySelectorAll('[data-pmode]').forEach((x) => x.classList.toggle('on', x === b));
+          const msgMap = {
+            all: '전체 모드: 성부별 S/M 설정에 따라 모든 성부를 재생합니다.',
+            solo: '솔로 모드: 현재 선택한 성부만 단독으로 들려줍니다.',
+            practice: '연습 모드: 선택한 내 성부만 빼고 나머지 반주 성부만 재생합니다.',
+          };
+          document.getElementById('mixerStatus').textContent = msgMap[mixerState.mode];
+          markTried(5);
+          renderMixer();
+        });
+      });
+
+      document.getElementById('mixerMetroBtn').addEventListener('click', (e) => {
+        mixerState.metronome = !mixerState.metronome;
+        e.currentTarget.classList.toggle('on', mixerState.metronome);
+        markTried(5);
+      });
+
+      document.getElementById('mixerPlayBtn').addEventListener('click', (e) => {
+        markTried(5);
+        if (mixerState.playing) {
+          mixerState.playing = false;
+          clearInterval(mixerState.loopTimer);
+          e.currentTarget.textContent = '합창 루프 재생';
+          e.currentTarget.classList.remove('red');
+          e.currentTarget.classList.add('emerald');
+          return;
+        }
+        mixerState.playing = true;
+        mixerState.step = 0;
+        e.currentTarget.textContent = '정지';
+        e.currentTarget.classList.remove('emerald');
+        e.currentTarget.classList.add('red');
+
+        const playStep = () => {
+          const ctx = getAudio();
+          const now = ctx.currentTime;
+          if (mixerState.metronome) {
+            playClick(mixerState.step === 0, now);
+          }
+          mixerState.voices.forEach((v) => {
+            if (!isVoiceAudible(v)) return;
+            const delaySec = v.source === 'recording' ? Math.max(0, v.offsetMs / 1000) : 0;
+            const wave = v.source === 'recording' ? 'sine' : 'triangle';
+            const g = (v.vol / 100) * 0.11;
+            playTone(v.notes[mixerState.step], now + delaySec, 0.42, g, wave);
+          });
+          mixerState.step = (mixerState.step + 1) % 4;
+        };
+        playStep();
+        mixerState.loopTimer = setInterval(playStep, 480);
+      });
+      renderMixer();
+
+      /* ---------------------------------------------------------------
+         Card 6: Arrange Tools Workbench
+         --------------------------------------------------------------- */
+      document.querySelectorAll('[data-tooltab]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('[data-tooltab]').forEach((x) => x.classList.toggle('on', x === b));
+          document.querySelectorAll('[data-toolpanel]').forEach((p) => p.classList.toggle('active', p.dataset.toolpanel === b.dataset.tooltab));
+          markTried(6);
+        });
+      });
+
+      // Tab 1: MP3 Melody explanation
+      let extMode = 'melody';
+      let stereoMode = 'all';
+      function updateMelodyExplain() {
+        const extMap = {
+          melody: '<strong>주 멜로디</strong>: 가장 두드러진 선율(보통 리드 보컬)을 E2~C6 범위에서 Viterbi 경로 추적으로 뽑아냅니다.',
+          bass: '<strong>베이스</strong>: E1~G3 영역의 가장 낮은 선율을 추적하며 옥타브 도약을 유지합니다.',
+          range: '<strong>음역 지정</strong>: 남성/여성 보컬, 기타, 건반, 색소폰 등 특정 악기 음역으로 좁혀서 추출합니다.',
+        };
+        const stMap = {
+          all: '<strong>전체 믹스</strong>를 모노로 합쳐 분석합니다.',
+          center: '<strong>가운데(보컬 강조)</strong>: 좌우로 패닝된 반주 악기를 낮추고 정중앙 리드 보컬·베이스 위주로 분리합니다.',
+          left: '<strong>왼쪽 패닝</strong>: 왼쪽 채널에 치우쳐 배치된 기타나 키보드 선율만 남깁니다.',
+          right: '<strong>오른쪽 패닝</strong>: 오른쪽 채널에 배치된 악기 선율만 남깁니다.',
+        };
+        document.getElementById('melodyExplain').innerHTML = `${extMap[extMode]}<br>${stMap[stereoMode]}`;
+      }
+      document.querySelectorAll('[data-extract]').forEach((b) => {
+        b.addEventListener('click', () => {
+          extMode = b.dataset.extract;
+          document.querySelectorAll('[data-extract]').forEach((x) => x.classList.toggle('on', x === b));
+          markTried(6);
+          updateMelodyExplain();
+        });
+      });
+      document.querySelectorAll('[data-stereo]').forEach((b) => {
+        b.addEventListener('click', () => {
+          stereoMode = b.dataset.stereo;
+          document.querySelectorAll('[data-stereo]').forEach((x) => x.classList.toggle('on', x === b));
+          markTried(6);
+          updateMelodyExplain();
+        });
+      });
+      updateMelodyExplain();
+
+      // Tab 2: Auto Harmony Simulator
+      const CHORD_VOICINGS = {
+        C:  { s: ['E5', 76], a: ['C5', 72], t: ['G4', 67], b: ['C3', 48] },
+        Am: { s: ['E5', 76], a: ['C5', 72], t: ['A4', 69], b: ['A2', 45] },
+        Em: { s: ['E5', 76], a: ['B4', 71], t: ['G4', 67], b: ['E3', 52] },
+        F:  { s: ['F5', 77], a: ['C5', 72], t: ['A4', 69], b: ['F3', 53] },
+        Dm: { s: ['F5', 77], a: ['D5', 74], t: ['A4', 69], b: ['D3', 50] },
+        G:  { s: ['D5', 74], a: ['B4', 71], t: ['G4', 67], b: ['G2', 43] },
+        G7: { s: ['F5', 77], a: ['B4', 71], t: ['G4', 67], b: ['G2', 43] },
+      };
+      let harmParts = 4;
+      function renderVoicingTable() {
+        const chords = [...document.querySelectorAll('.chord-sel')].map((s) => s.value);
+        const rows = [
+          { name: '소프라노 (멜로디)', key: 's', minParts: 2 },
+          { name: '알토', key: 'a', minParts: 2 },
+          { name: '테너', key: 't', minParts: 3 },
+          { name: '베이스 (근음)', key: 'b', minParts: 4 },
+        ].filter((r) => r.minParts <= harmParts);
+
+        const tbl = document.getElementById('voicingTable');
+        tbl.innerHTML =
+          `<thead><tr><th>성부</th>${chords.map((c, i) => `<th>${i + 1}마디 (${c})</th>`).join('')}</tr></thead>` +
+          `<tbody>${rows.map((r) => `<tr><td style="text-align:left;font-weight:600;">${r.name}</td>${chords.map((c) => `<td>${CHORD_VOICINGS[c][r.key][0]}</td>`).join('')}</tr>`).join('')}</tbody>`;
+      }
+      document.querySelectorAll('[data-parts]').forEach((b) => {
+        b.addEventListener('click', () => {
+          harmParts = Number(b.dataset.parts);
+          document.querySelectorAll('[data-parts]').forEach((x) => x.classList.toggle('on', x === b));
+          markTried(6);
+          renderVoicingTable();
+        });
+      });
+      document.querySelectorAll('.chord-sel').forEach((s) => {
+        s.addEventListener('change', () => {
+          markTried(6);
+          renderVoicingTable();
+        });
+      });
+      document.getElementById('harmPlayBtn').addEventListener('click', () => {
+        markTried(6);
+        const chords = [...document.querySelectorAll('.chord-sel')].map((s) => s.value);
+        const keys = harmParts === 2 ? ['s', 'a'] : harmParts === 3 ? ['s', 'a', 't'] : ['s', 'a', 't', 'b'];
+        const ctx = getAudio();
+        let t = ctx.currentTime + 0.03;
+        chords.forEach((c) => {
+          keys.forEach((k) => playTone(CHORD_VOICINGS[c][k][1], t, 0.48, 0.09, 'triangle'));
+          t += 0.52;
+        });
+      });
+      renderVoicingTable();
+
+      // Tab 3: Harmony Check Simulator
+      const CHECK_ISSUES_INIT = [
+        {
+          id: 'p5',
+          type: '평행 5도',
+          tone: 'warn',
+          loc: '2마디 3박',
+          msg: '소프라노·알토 성부가 완전5도(C5/F4 → D5/G4)에서 같은 방향으로 나란히 움직입니다.',
+          fixLabel: '교정: 알토 F4 → A4',
+          status: 'open',
+        },
+        {
+          id: 'cross',
+          type: '성부 교차',
+          tone: 'warn',
+          loc: '4마디 1박',
+          msg: '테너(E4)가 알토(D4) 성부보다 높이 올라갑니다.',
+          fixLabel: '교정: 테너 E4 → C4',
+          status: 'open',
+        },
+        {
+          id: 'diss',
+          type: '해결되지 않은 불협화음',
+          tone: 'err',
+          loc: '6마디 2박',
+          msg: '알토 성부의 F4가 C 화음에 속하지 않고 소프라노(E5)와 단9도/장7도로 부딪힙니다. 의도한 불협화음인가요?',
+          fixLabel: '아니요 — 알토 F4 → E4',
+          status: 'open',
+        },
+      ];
+      let checkIssues = JSON.parse(JSON.stringify(CHECK_ISSUES_INIT));
+      function renderCheckIssues() {
+        const wrapEl = document.getElementById('checkIssuesList');
+        wrapEl.innerHTML = checkIssues.map((it) => {
+          if (it.status === 'fixed') {
+            return `<div class="issue-item"><div style="display:flex;justify-content:space-between;align-items:center;"><span class="issue-tag ok">교정 완료</span><span style="font-size:0.72rem;color:var(--text-muted);">${it.loc}</span></div><div style="font-size:0.78rem;color:#6EE7B7;">${it.fixLabel} 적용됨 (Ctrl+Z로 되돌리기 가능)</div></div>`;
+          }
+          if (it.status === 'kept') {
+            return `<div class="issue-item"><div style="display:flex;justify-content:space-between;align-items:center;"><span class="issue-tag ok">유지함</span><span style="font-size:0.72rem;color:var(--text-muted);">${it.loc}</span></div><div style="font-size:0.78rem;color:var(--text-muted);">작곡가의 의도대로 유지하기로 했습니다.</div></div>`;
+          }
+          return `
+            <div class="issue-item">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span class="issue-tag ${it.tone}">${it.type}</span>
+                <span style="font-size:0.72rem;color:var(--text-muted);">${it.loc}</span>
+              </div>
+              <div style="font-size:0.78rem;color:#E2E8F0;">${it.msg}</div>
+              <div class="lab-controls">
+                <button type="button" class="btn primary" data-fix="${it.id}">${it.fixLabel}</button>
+                <button type="button" class="btn" data-keep="${it.id}">그대로 두기</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+        wrapEl.querySelectorAll('[data-fix]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const target = checkIssues.find((x) => x.id === b.dataset.fix);
+            if (target) target.status = 'fixed';
+            markTried(6);
+            renderCheckIssues();
+          });
+        });
+        wrapEl.querySelectorAll('[data-keep]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const target = checkIssues.find((x) => x.id === b.dataset.keep);
+            if (target) target.status = 'kept';
+            markTried(6);
+            renderCheckIssues();
+          });
+        });
+      }
+      document.getElementById('checkResetBtn').addEventListener('click', () => {
+        checkIssues = JSON.parse(JSON.stringify(CHECK_ISSUES_INIT));
+        renderCheckIssues();
+      });
+      renderCheckIssues();
+
+      // Tab 4: Correction Curve Visualization
+      function renderCorrectionSvg() {
+        const pStrength = Number(document.getElementById('corrPitchRange').value) / 100;
+        const tStrength = Number(document.getElementById('corrTimeRange').value) / 100;
+        document.getElementById('corrPitchVal').textContent = `${Math.round(pStrength * 100)}%`;
+        document.getElementById('corrTimeVal').textContent = `${Math.round(tStrength * 100)}%`;
+
+        const svg = document.getElementById('corrSvg');
+        const notes = [
+          { x0: 54, xTarget: 40, yRaw: 62, yTarget: 50, w: 72 },
+          { x0: 158, xTarget: 145, yRaw: 30, yTarget: 42, w: 72 },
+          { x0: 274, xTarget: 255, yRaw: 58, yTarget: 50, w: 96 },
+        ];
+        let h = '';
+        // Beat grid lines
+        [40, 145, 255, 365].forEach((gx) => {
+          h += `<line x1="${gx}" y1="10" x2="${gx}" y2="86" stroke="#334155" stroke-dasharray="3 3" />`;
+        });
+        notes.forEach((n) => {
+          const x = n.x0 + (n.xTarget - n.x0) * tStrength;
+          const y = n.yRaw + (n.yTarget - n.yRaw) * pStrength;
+          // Target score box
+          h += `<rect x="${n.xTarget}" y="${n.yTarget - 7}" width="${n.w}" height="14" rx="3" fill="rgba(59,130,246,0.16)" stroke="#3B82F6" stroke-width="1" />`;
+          // Raw take ghost
+          h += `<path d="M ${n.x0} ${n.yRaw} Q ${n.x0 + n.w * 0.5} ${n.yRaw - 6} ${n.x0 + n.w} ${n.yRaw + 3}" fill="none" stroke="#64748B" stroke-width="1.5" stroke-dasharray="2 2" />`;
+          // Corrected curve
+          h += `<path d="M ${x} ${y} Q ${x + n.w * 0.5} ${y - 4 * (1 - pStrength)} ${x + n.w} ${y + 2 * (1 - pStrength)}" fill="none" stroke="#10B981" stroke-width="2.6" />`;
+        });
+        h += `<text x="12" y="20" font-size="10" fill="#93C5FD">파란 상자: 악보 기준 위치</text>`;
+        h += `<text x="12" y="88" font-size="10" fill="#6EE7B7">초록 선: 보정된 테이크 (비브라토 유지)</text>`;
+        svg.innerHTML = h;
+      }
+      ['corrPitchRange', 'corrTimeRange'].forEach((id) => {
+        const el = document.getElementById(id);
+        el.addEventListener('input', () => {
+          markTried(6);
+          renderCorrectionSvg();
+        });
+        el.addEventListener('dblclick', () => {
+          el.value = '30';
+          markTried(6);
+          renderCorrectionSvg();
+        });
+      });
+      renderCorrectionSvg();
+
+      /* ---------------------------------------------------------------
+         Card 7: Export, Print & Team
+         --------------------------------------------------------------- */
+      document.querySelectorAll('[data-exptab]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('[data-exptab]').forEach((x) => x.classList.toggle('on', x === b));
+          const target = b.dataset.exptab;
+          document.getElementById('expPanelStems').classList.toggle('active', target === 'stems');
+          document.getElementById('expPanelPrint').classList.toggle('active', target === 'print');
+          document.getElementById('expPanelTeam').classList.toggle('active', target === 'team');
+          markTried(7);
+        });
+      });
+
+      let stemAligned = true;
+      function renderStems() {
+        const el = document.getElementById('stemTimeline');
+        const rows = stemAligned
+          ? [
+              { name: '소프라노', left: '20%', width: '76%', text: '1마디 이전 1.0초 절삭 → 0초 시작 정렬', cls: 'trimmed' },
+              { name: '알토', left: '20%', width: '72%', text: '앞 0.25초 무음 패딩 → 0초 시작 정렬', cls: 'trimmed' },
+              { name: '테너', left: '20%', width: '74%', text: '싱크 +40ms 반영 → 0초 시작 정렬', cls: 'trimmed' },
+            ]
+          : [
+              { name: '소프라노', left: '8%', width: '82%', text: '예비 박 중 일찍 숨 들임 (-1.0s)', cls: '' },
+              { name: '알토', left: '28%', width: '64%', text: '1마디 이후 늦게 녹음 시작 (+0.25s)', cls: '' },
+              { name: '테너', left: '24%', width: '70%', text: '마이크 지연 + 싱크 오프셋 미반영', cls: '' },
+            ];
+        el.innerHTML = rows.map((r) => `
+          <div class="stem-track">
+            <span style="color:#CBD5E1;font-weight:600;">${r.name}</span>
+            <div class="stem-lane">
+              <div class="stem-bar1-line" title="1마디 시작 (0초)"></div>
+              <div class="stem-clip ${r.cls}" style="left:${r.left};width:${r.width};">${r.text}</div>
+            </div>
+          </div>
+        `).join('') + `<div style="font-size:0.7rem;color:var(--amber);text-align:left;padding-left:86px;">▲ 노란 선 = 1마디 시작 (0초 기준선)</div>`;
+      }
+      document.getElementById('stemAlignToggle').addEventListener('click', (e) => {
+        stemAligned = !stemAligned;
+        e.currentTarget.classList.toggle('on', stemAligned);
+        e.currentTarget.textContent = stemAligned ? '1마디(0초) 자동 정렬 보기' : '정렬 전 원본 위치 보기';
+        markTried(7);
+        renderStems();
+      });
+      renderStems();
+
+      const PRINT_PREVIEWS = {
+        choir: `<div style="font-family:serif;text-align:center;font-weight:700;font-size:0.95rem;margin-bottom:6px;">제목 없는 편곡 <span style="float:right;font-size:0.72rem;font-weight:400;">편곡 홍길동</span></div>
+          <div style="font-size:0.74rem;border-left:3px solid #1E293B;padding-left:8px;display:flex;flex-direction:column;gap:6px;">
+            <div>소프라노 ────────── [Sing a song]</div>
+            <div>알토 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ────────── [Sing a song]</div>
+            <div>테너 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ────────── [Sing a song]</div>
+            <div>베이스 &nbsp;&nbsp;&nbsp; ────────── [dm dm]</div>
+          </div>
+          <div style="margin-top:8px;font-size:0.7rem;color:#475569;">A4 여백 15mm · 전체 괄호 · 가사 음절 간격 겹침 방지 자동 확장</div>`,
+        orch: `<div style="font-family:serif;text-align:center;font-weight:700;font-size:0.95rem;margin-bottom:6px;">실내 관현악 총보 <span style="float:right;font-size:0.72rem;font-weight:400;">A4 PDF</span></div>
+          <div style="font-size:0.74rem;display:flex;flex-direction:column;gap:5px;">
+            <div style="border-left:4px solid #1D4ED8;padding-left:8px;">[목관군] Fl. · Ob. · Cl. · Bsn.</div>
+            <div style="border-left:4px solid #B45309;padding-left:8px;">[금관군] Hn. · Tpt.</div>
+            <div style="border-left:4px solid #047857;padding-left:8px;">[현악군] Vln. I · Vln. II · Vla. · Vc. · Cb.</div>
+          </div>
+          <div style="margin-top:8px;font-size:0.7rem;color:#475569;">첫 시스템은 전체 악기 이름, 둘째 시스템부터 약어(Fl., Vln. I)와 마디 번호 상자를 표시합니다.</div>`,
+        samul: `<div style="font-weight:700;font-size:0.9rem;margin-bottom:6px;">[휘모리] &lt;기본 가락&gt; &nbsp; ♩.= 45 ~ 80</div>
+          <div style="font-size:0.76rem;border:1px solid #334155;padding:6px;background:#fff;">
+            <div><strong>꽹과리</strong> &nbsp; | 갱 · 개 | 갱 · 갠 | 갱 · 개 | 갱 갠 개 |</div>
+            <div style="margin-top:4px;"><strong>장&nbsp;&nbsp;구</strong> &nbsp; | 덩 · 다 | 궁 · 따 | 궁 · 따 | 덩 따 다 |</div>
+          </div>
+          <div style="margin-top:8px;font-size:0.7rem;color:#475569;">악기별(교재식) 또는 장단별(4악기 동시) 배치 그대로 A4 쪽 나누기 인쇄가 됩니다.</div>`,
+      };
+      function renderPrintPreview(mode) {
+        document.getElementById('printPreviewBox').innerHTML = PRINT_PREVIEWS[mode];
+      }
+      document.querySelectorAll('[data-printmode]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('[data-printmode]').forEach((x) => x.classList.toggle('on', x === b));
+          markTried(7);
+          renderPrintPreview(b.dataset.printmode);
+        });
+      });
+      renderPrintPreview('choir');
+
+      /* ---------------------------------------------------------------
+         Card 8: Keyboard Cheatsheet Search
+         --------------------------------------------------------------- */
+      const SHORTCUTS = [
+        { cat: 'staff', keys: '1 ~ 6', desc: '온/2분/4분/8분/16분/32분 음표 삽입' },
+        { cat: 'staff', keys: 'Alt + 1 ~ 6', desc: '커서 앞 음표의 길이 변경' },
+        { cat: 'staff', keys: 'R', desc: '쉼표 모드 켜기/끄기' },
+        { cat: 'staff', keys: '↑ / ↓', desc: '한 음계 위/아래 이동 (Ctrl: 옥타브)' },
+        { cat: 'staff', keys: '# / b / n', desc: '샤프(+) / 플랫(-) / 내추럴(=)' },
+        { cat: 'staff', keys: '.', desc: '점음표 순환 (0 → 1 → 2 → 0)' },
+        { cat: 'staff', keys: 'T 또는 /', desc: '같은 높이 음표 붙임줄 토글' },
+        { cat: 'staff', keys: 'S', desc: '드래그 선택한 음표 슬러 묶기/해제' },
+        { cat: 'staff', keys: 'L', desc: '가사 입력 (Space/Tab 다음, - 하이픈)' },
+        { cat: 'staff', keys: 'Alt + ↑ / ↓', desc: '이전/다음 성부로 전환 (PageUp/Down)' },
+        { cat: 'samul', keys: '1 ~ 9', desc: '사물놀이 악기별 타법 입력 (Shift: 꾸밈음)' },
+        { cat: 'samul', keys: '0', desc: '사물놀이 빈 칸 지우기' },
+        { cat: 'samul', keys: '/', desc: '반 칸 입력 모드 (16분음표 2개)' },
+        { cat: 'samul', keys: '↑ / ↓ / -', desc: '사물놀이 ▲▼ 강세 / 궁채 칸 음영' },
+        { cat: 'play', keys: 'Space', desc: '일시정지 / 멈춘 곳부터 이어서 재생' },
+        { cat: 'play', keys: 'Enter', desc: '커서 마디부터 처음부터 다시 재생' },
+        { cat: 'play', keys: 'Ctrl + Z / Y', desc: '실행 취소 / 다시 실행 (최대 200단계)' },
+        { cat: 'play', keys: 'Ctrl + S / O', desc: '프로젝트 파일 저장 / 열기' },
+      ];
+
+      let activeKbdCat = 'all';
+      function renderKbdGrid() {
+        const q = document.getElementById('kbdSearch').value.trim().toLowerCase();
+        const grid = document.getElementById('kbdGrid');
+        grid.innerHTML = SHORTCUTS.map((s) => {
+          const catOk = activeKbdCat === 'all' || s.cat === activeKbdCat;
+          const qOk = !q || s.keys.toLowerCase().includes(q) || s.desc.toLowerCase().includes(q);
+          return `<div class="kbd-item" data-hidden="${!(catOk && qOk)}"><span class="kbd-desc">${s.desc}</span><kbd>${s.keys}</kbd></div>`;
+        }).join('');
+      }
+      document.querySelectorAll('[data-kbdcat]').forEach((b) => {
+        b.addEventListener('click', () => {
+          activeKbdCat = b.dataset.kbdcat;
+          document.querySelectorAll('[data-kbdcat]').forEach((x) => x.classList.toggle('on', x === b));
+          markTried(8);
+          renderKbdGrid();
+        });
+      });
+      document.getElementById('kbdSearch').addEventListener('input', () => {
+        markTried(8);
+        renderKbdGrid();
+      });
+      renderKbdGrid();
+    })();
+  </script>
+</body>
+</html>

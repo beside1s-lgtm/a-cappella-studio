@@ -8,6 +8,9 @@ import { useEditor } from '../../store/projectStore';
 import { useSamul } from '../../samulnori/samulStore';
 import { hitCell, LYRIC_H, makeGeo, passageRanges, rowOriginX, rowSvg, sectionH, sectionSvg, type Block, type Geo } from '../../samulnori/render';
 import type { VoiceTrack } from '../../types/score';
+import { PLAYER_ONLY } from '../../mobile/playerMode';
+import { MIX_BUTTONS_W, PlayerPartLabel } from '../player/PartMixButtons';
+import { jumpToCursorBar } from '../layout/TransportControls';
 
 /**
  * Samulnori grid score editor: every instrument on one long line (no wrapping),
@@ -18,7 +21,8 @@ import type { VoiceTrack } from '../../types/score';
  */
 
 const CELL_W = 40;
-const NAME_W = 76;
+// Phone screen: wider pinned names to hold the Solo / Mute buttons.
+const NAME_W = 76 + (PLAYER_ONLY ? MIX_BUTTONS_W + 4 : 0);
 const ABOVE = 16; // room for badges and accents, the same for every bar so a line stays straight
 const LINE_GAP = 10;
 const NUM_H = 16;
@@ -65,6 +69,7 @@ const BarView = memo(function BarView({
     const part = ui.halfMode ? hit.half : 0;
     const same = ed.activeTrackId === trackId && ed.cursor.measureIndex === mi && ui.cell === hit.cell && ui.part === part;
     ui.place(trackId, mi, hit.cell, part);
+    if (PLAYER_ONLY) jumpToCursorBar();
     onPick(same);
   };
   return (
@@ -144,8 +149,14 @@ function SamulPlayhead({
   );
 }
 
-export const SamulScoreView = memo(function SamulScoreView() {
-  const project = useEditor((s) => s.project);
+export const SamulScoreView = memo(function SamulScoreView({ onlyTrackId, readOnly }: { onlyTrackId?: string; readOnly?: boolean } = {}) {
+  const fullProject = useEditor((s) => s.project);
+  // Phone solo: only the selected instrument's line.
+  const project = useMemo(
+    () => (onlyTrackId ? { ...fullProject, tracks: fullProject.tracks.filter((t) => t.id === onlyTrackId) } : fullProject),
+    [fullProject, onlyTrackId],
+  );
+  const allIds = useMemo(() => fullProject.tracks.map((t) => t.id), [fullProject.tracks]);
   const activeTrackId = useEditor((s) => s.activeTrackId);
   const mi = useEditor((s) => s.cursor.measureIndex);
   const cell = useSamul((s) => s.cell);
@@ -155,8 +166,8 @@ export const SamulScoreView = memo(function SamulScoreView() {
   const [picker, setPicker] = useState(false);
   // A second click on the same cell closes the picker; a click on another cell moves it there.
   const openPicker = useCallback(
-    (same: boolean) => setPicker((open) => !useSamul.getState().lyricMode && !(open && same)),
-    [],
+    (same: boolean) => setPicker((open) => !readOnly && !PLAYER_ONLY && !useSamul.getState().lyricMode && !(open && same)),
+    [readOnly],
   );
   const lyricMode = useSamul((s) => s.lyricMode);
   useEffect(() => {
@@ -295,7 +306,11 @@ export const SamulScoreView = memo(function SamulScoreView() {
               }`}
               style={{ width: NAME_W, paddingBottom: geo.rowH * 0.25 + lyrH[ti] }}
             >
-              {t.name}
+              {PLAYER_ONLY ? (
+                <PlayerPartLabel trackId={t.id} name={t.name} active={ti === trackIndex} trackIds={allIds} className="-mb-1 text-xs" />
+              ) : (
+                t.name
+              )}
             </div>
             {lines[ti]?.map((html, m) => (
               <BarView key={m} html={html} width={widths[m]} height={lineH + lyrH[ti]} geo={geos[m]} trackId={t.id} mi={m} onPick={openPicker} />

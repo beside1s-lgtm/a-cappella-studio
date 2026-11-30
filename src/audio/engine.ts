@@ -298,7 +298,18 @@ class TransportEngine {
     for (const [trackId, { rec }] of this.takeSources) {
       if (recs[trackId] !== rec) {
         this.stopTake(trackId);
-        if (this.running && recs[trackId]) this.startTake(trackId, recs[trackId]);
+        const next = recs[trackId];
+        if (!this.running || !next) continue;
+        if (this.bufferFor(next)) this.startTake(trackId, next);
+        else {
+          // Another kept take was chosen while playing: decode it, then join in.
+          const session = this.session;
+          void this.decode(next).then(() => {
+            if (this.running && session === this.session && useMixer.getState().recordings[trackId] === next && !this.takeSources.has(trackId)) {
+              this.startTake(trackId, next);
+            }
+          });
+        }
       }
     }
     this.syncVideos();

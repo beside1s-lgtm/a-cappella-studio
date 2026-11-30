@@ -1,0 +1,1091 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>School Score Studio — 초간단 튜토리얼</title>
+  <style>
+    :root {
+      --bg: #0F172A;
+      --card: #131D33;
+      --panel: #1E293B;
+      --well: #0B1222;
+      --paper: #FAF9F6;
+      --ink: #1E293B;
+      --text: #F1F5F9;
+      --muted: #94A3B8;
+      --border: #334155;
+      --blue: #3B82F6;
+      --blue-soft: rgba(59, 130, 246, 0.16);
+      --emerald: #10B981;
+      --emerald-soft: rgba(16, 185, 129, 0.16);
+      --amber: #F59E0B;
+      --amber-soft: rgba(245, 158, 11, 0.18);
+      --red: #EF4444;
+      --font-sans: Inter, "Segoe UI", "Malgun Gothic", system-ui, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+      word-break: keep-all;
+      overflow-wrap: break-word;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+    }
+
+    kbd {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 1.45em;
+      padding: 0.12em 0.42em;
+      border-radius: 5px;
+      border: 1px solid #475569;
+      background: var(--well);
+      font-family: var(--font-mono);
+      font-size: 0.78em;
+      font-weight: 700;
+      color: #E2E8F0;
+    }
+
+    /* Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      border-bottom: 1px solid #1E293B;
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(8px);
+    }
+
+    .topbar-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0.65rem 1rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      text-decoration: none;
+      color: inherit;
+    }
+
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #2563EB, #1D4ED8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-name {
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .brand-tag {
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    .top-links {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+    }
+
+    .nav-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      height: 32px;
+      padding: 0 0.75rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: #E2E8F0;
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .nav-btn:hover {
+      border-color: #64748B;
+    }
+
+    .nav-btn.primary {
+      border-color: #2563EB;
+      background: #2563EB;
+      color: #FFFFFF;
+    }
+
+    /* Main Grid */
+    .main {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 1.25rem 1rem 3rem;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+    }
+
+    @media (max-width: 820px) {
+      .main {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--card);
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.8rem;
+      min-width: 0;
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .card-title-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .num {
+      padding: 0.16rem 0.48rem;
+      border-radius: 6px;
+      background: var(--blue-soft);
+      border: 1px solid rgba(59, 130, 246, 0.45);
+      color: #93C5FD;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+
+    .card h2 {
+      margin: 0;
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: #F8FAFC;
+    }
+
+    .badge {
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--well);
+      font-size: 0.7rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.3rem;
+      height: 30px;
+      padding: 0 0.6rem;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      font-size: 0.76rem;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: all 0.12s ease;
+    }
+
+    .btn:hover {
+      border-color: #64748B;
+    }
+
+    .btn.on {
+      border-color: var(--blue);
+      background: var(--blue-soft);
+      color: #BFDBFE;
+    }
+
+    .btn.emerald {
+      border-color: #059669;
+      background: var(--emerald-soft);
+      color: #6EE7B7;
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    /* Card 1: 3 Modes */
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.5rem;
+    }
+
+    .mode-tile {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--well);
+      padding: 0.65rem 0.45rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.4rem;
+      text-align: center;
+      transition: all 0.15s ease;
+      min-width: 0;
+    }
+
+    .mode-tile:hover {
+      border-color: #64748B;
+    }
+
+    .mode-tile.on {
+      border-color: var(--blue);
+      background: var(--blue-soft);
+    }
+
+    .mode-tile-name {
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    .mode-tile-tag {
+      font-size: 0.68rem;
+      color: var(--muted);
+    }
+
+    /* Visual paper & staff */
+    .paper {
+      border-radius: 9px;
+      background: var(--paper);
+      color: var(--ink);
+      padding: 0.55rem;
+      overflow-x: auto;
+    }
+
+    /* Visual Key Map */
+    .key-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+
+    .key-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.32rem;
+      padding: 0.25rem 0.48rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--well);
+      font-size: 0.72rem;
+      color: #CBD5E1;
+      white-space: nowrap;
+    }
+
+    /* Card 3: Samul quick strip */
+    .samul-strip {
+      display: grid;
+      grid-template-columns: 52px repeat(6, 1fr);
+      gap: 0;
+      min-width: 280px;
+    }
+
+    .samul-lbl {
+      display: flex;
+      align-items: center;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: #1E293B;
+    }
+
+    .scell {
+      height: 40px;
+      border: 1px dashed #CBD5E1;
+      border-top: 2px solid #334155;
+      border-bottom: 2px solid #334155;
+      background: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .scell.bstart {
+      border-left: 2px solid #0F172A;
+    }
+
+    .scell.bend {
+      border-right: 2px solid #0F172A;
+    }
+
+    .scell.sel {
+      background: #DBEAFE;
+      outline: 2px solid #2563EB;
+      z-index: 2;
+    }
+
+    .scell.play {
+      background: #FEF3C7;
+      outline: 2px solid #D97706;
+      z-index: 3;
+    }
+
+    /* Card 4: Visual Mixer */
+    .bars-viz {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.45rem;
+    }
+
+    .vbar {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--well);
+      padding: 0.5rem 0.35rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.3rem;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .vbar.selected {
+      border-color: var(--blue);
+    }
+
+    .vbar-meter {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: #1E293B;
+      overflow: hidden;
+    }
+
+    .vbar-meter > span {
+      display: block;
+      height: 100%;
+      width: 100%;
+      background: var(--emerald);
+      transition: opacity 0.15s ease;
+    }
+
+    .vbar.muted .vbar-meter > span {
+      opacity: 0.12;
+    }
+
+    .vbar-name {
+      font-size: 0.76rem;
+      font-weight: 700;
+    }
+
+    .vbar-state {
+      font-size: 0.66rem;
+      color: var(--muted);
+    }
+
+    /* Card 5: Pipeline */
+    .flow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .flow-step {
+      flex: 1;
+      min-width: 72px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--well);
+      padding: 0.45rem 0.35rem;
+      text-align: center;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: #E2E8F0;
+    }
+
+    .flow-arrow {
+      color: #64748B;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.8rem;
+    }
+
+    /* Card 6: Export Icons Grid */
+    .icon-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.5rem;
+    }
+
+    @media (max-width: 460px) {
+      .icon-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .icon-tile {
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--well);
+      padding: 0.65rem 0.45rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.3rem;
+      text-align: center;
+    }
+
+    .icon-tile-main {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #F1F5F9;
+    }
+
+    .icon-tile-sub {
+      font-size: 0.68rem;
+      font-family: var(--font-mono);
+      color: #93C5FD;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#top" class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 18V5l12-2v13" />
+            <circle cx="6" cy="18" r="3" fill="#FFFFFF" />
+            <circle cx="18" cy="16" r="3" fill="#FFFFFF" />
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name">School Score Studio</div>
+          <div class="brand-tag">초간단 한눈에 보기</div>
+        </div>
+      </a>
+      <div class="top-links">
+        <a href="./tutorial.html" class="nav-btn">상세 카달로그</a>
+        <a id="appBtn" href="./" class="nav-btn primary">앱 실행</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top" class="main">
+    <!-- 01: 3 Modes (Tap to Hear) -->
+    <section class="card">
+      <div class="card-top">
+        <div class="card-title-row">
+          <span class="num">01</span>
+          <h2>모드 고르기</h2>
+        </div>
+        <span class="badge">클릭해서 소리 듣기</span>
+      </div>
+      <div class="mode-grid">
+        <button type="button" class="mode-tile on" data-qmode="acappella">
+          <svg width="46" height="32" viewBox="0 0 46 32" aria-hidden="true">
+            <g stroke="#64748B" stroke-width="1">
+              <line x1="4" y1="8" x2="42" y2="8" /><line x1="4" y1="13" x2="42" y2="13" />
+              <line x1="4" y1="18" x2="42" y2="18" /><line x1="4" y1="23" x2="42" y2="23" />
+            </g>
+            <circle cx="18" cy="18" r="3" fill="#93C5FD" />
+            <line x1="21" y1="18" x2="21" y2="7" stroke="#93C5FD" stroke-width="1.6" />
+            <circle cx="30" cy="13" r="3" fill="#93C5FD" />
+            <line x1="33" y1="13" x2="33" y2="2" stroke="#93C5FD" stroke-width="1.6" />
+          </svg>
+          <span class="mode-tile-name">아카펠라</span>
+          <span class="mode-tile-tag">5성부 · 가사</span>
+        </button>
+
+        <button type="button" class="mode-tile" data-qmode="orchestra">
+          <svg width="46" height="32" viewBox="0 0 46 32" aria-hidden="true">
+            <line x1="8" y1="5" x2="8" y2="27" stroke="#6EE7B7" stroke-width="2.5" />
+            <g stroke="#64748B" stroke-width="1.2">
+              <line x1="12" y1="7" x2="40" y2="7" />
+              <line x1="12" y1="12" x2="40" y2="12" />
+              <line x1="12" y1="20" x2="40" y2="20" />
+              <line x1="12" y1="25" x2="40" y2="25" />
+            </g>
+          </svg>
+          <span class="mode-tile-name">기악합주</span>
+          <span class="mode-tile-tag">총보 · 악기별</span>
+        </button>
+
+        <button type="button" class="mode-tile" data-qmode="samulnori">
+          <svg width="46" height="32" viewBox="0 0 46 32" aria-hidden="true">
+            <rect x="4" y="6" width="38" height="20" fill="none" stroke="#FCD34D" stroke-width="1.6" />
+            <line x1="17" y1="6" x2="17" y2="26" stroke="#64748B" stroke-dasharray="2 2" />
+            <line x1="30" y1="6" x2="30" y2="26" stroke="#64748B" stroke-dasharray="2 2" />
+            <text x="10.5" y="19" text-anchor="middle" font-size="9" fill="#FCD34D" font-weight="700">덩</text>
+            <text x="23.5" y="19" text-anchor="middle" font-size="9" fill="#FCD34D" font-weight="700">궁</text>
+            <text x="36" y="19" text-anchor="middle" font-size="9" fill="#FCD34D" font-weight="700">따</text>
+          </svg>
+          <span class="mode-tile-name">사물놀이</span>
+          <span class="mode-tile-tag">칸 악보 · 구음</span>
+        </button>
+      </div>
+      <div class="key-strip">
+        <span class="key-chip">새 프로젝트</span>
+        <span class="key-chip">파일 열기 <kbd>Ctrl+O</kbd></span>
+        <span class="key-chip">자동 저장</span>
+      </div>
+    </section>
+
+    <!-- 02: Quick Note Entry -->
+    <section class="card">
+      <div class="card-top">
+        <div class="card-title-row">
+          <span class="num">02</span>
+          <h2>음표 입력</h2>
+        </div>
+        <div class="row">
+          <button type="button" id="qStaffPlay" class="btn emerald">재생</button>
+          <button type="button" id="qStaffClear" class="btn">초기화</button>
+        </div>
+      </div>
+
+      <div class="paper">
+        <svg id="qStaffSvg" width="100%" height="84" viewBox="0 0 430 84"></svg>
+      </div>
+
+      <div class="row">
+        <button type="button" id="qUp" class="btn">음 ↑</button>
+        <button type="button" id="qDown" class="btn">음 ↓</button>
+        <button type="button" id="qAdd" class="btn on">♩ 넣기</button>
+        <button type="button" id="qSharp" class="btn">♯</button>
+        <button type="button" id="qDot" class="btn">점 .</button>
+        <button type="button" id="qBack" class="btn">삭제</button>
+      </div>
+
+      <div class="key-strip">
+        <span class="key-chip"><kbd>1</kbd>~<kbd>6</kbd> 길이</span>
+        <span class="key-chip"><kbd>↑</kbd><kbd>↓</kbd> 음높이</span>
+        <span class="key-chip"><kbd>R</kbd> 쉼표</span>
+        <span class="key-chip"><kbd>T</kbd> 붙임줄</span>
+        <span class="key-chip"><kbd>S</kbd> 슬러</span>
+        <span class="key-chip"><kbd>L</kbd> 가사</span>
+      </div>
+    </section>
+
+    <!-- 03: Samulnori Grid -->
+    <section class="card">
+      <div class="card-top">
+        <div class="card-title-row">
+          <span class="num">03</span>
+          <h2>사물놀이 칸</h2>
+        </div>
+        <div class="row">
+          <button type="button" id="qSamulMode" class="btn">구음 ↔ 부호</button>
+          <button type="button" id="qSamulPlay" class="btn emerald">장단 듣기</button>
+        </div>
+      </div>
+
+      <div class="paper">
+        <div class="samul-strip" id="qSamulStrip"></div>
+      </div>
+
+      <div class="row">
+        <button type="button" class="btn" data-qstroke="72">덩 <kbd>1</kbd></button>
+        <button type="button" class="btn" data-qstroke="73">궁 <kbd>2</kbd></button>
+        <button type="button" class="btn" data-qstroke="74">따 <kbd>3</kbd></button>
+        <button type="button" class="btn" id="qSamulEmpty">빈 칸 <kbd>0</kbd></button>
+      </div>
+
+      <div class="key-strip">
+        <span class="key-chip"><kbd>1</kbd>~<kbd>9</kbd> 타법</span>
+        <span class="key-chip"><kbd>/</kbd> 반 칸</span>
+        <span class="key-chip"><kbd>↑</kbd><kbd>↓</kbd> ▲▼</span>
+        <span class="key-chip"><kbd>-</kbd> 음영</span>
+      </div>
+    </section>
+
+    <!-- 04: Playback & Overdubbing -->
+    <section class="card">
+      <div class="card-top">
+        <div class="card-title-row">
+          <span class="num">04</span>
+          <h2>재생 · 녹음 · 믹서</h2>
+        </div>
+        <button type="button" id="qMixPlay" class="btn emerald">화음 듣기</button>
+      </div>
+
+      <div class="row">
+        <button type="button" class="btn on" data-qpmode="all">전체</button>
+        <button type="button" class="btn" data-qpmode="solo">솔로 (선택만)</button>
+        <button type="button" class="btn" data-qpmode="practice">연습 (내 파트 뺌)</button>
+      </div>
+
+      <div class="bars-viz" id="qMixBars"></div>
+
+      <div class="key-strip">
+        <span class="key-chip"><kbd>Enter</kbd> 처음부터</span>
+        <span class="key-chip"><kbd>Space</kbd> 일시정지</span>
+        <span class="key-chip">녹음 = 1마디 예비박 → TAKE</span>
+      </div>
+    </section>
+
+    <!-- 05: Arrange Tools & Check -->
+    <section class="card">
+      <div class="card-top">
+        <div class="card-title-row">
+          <span class="num">05</span>
+          <h2>편곡 · 화성 검사</h2>
+        </div>
+        <button type="button" id="qFixToggle" class="btn on">교정 전 ↔ 교정 후</button>
+      </div>
+
+      <div class="flow">
+        <div class="flow-step">MP3 / 탭 소리</div>
+        <span class="flow-arrow">→</span>
+        <div class="flow-step">멜로디 초안</div>
+        <span class="flow-arrow">→</span>
+        <div class="flow-step">2~4성부 화음</div>
+        <span class="flow-arrow">→</span>
+        <div class="flow-step">화성 검사 · 보정</div>
+      </div>
+
+      <div class="paper" style="display:flex;align-items:center;justify-content:space-between;gap:0.6rem;padding:0.55rem 0.75rem;">
+        <svg id="qFixSvg" width="180" height="54" viewBox="0 0 180 54"></svg>
+        <span id="qFixLabel" style="font-size:0.78rem;font-weight:700;color:#B45309;">평행 5도 감지</span>
+      </div>
+
+      <div class="key-strip">
+        <span class="key-chip">서버 전송 없음</span>
+        <span class="key-chip">실행 취소 <kbd>Ctrl+Z</kbd></span>
+      </div>
+    </section>
+
+    <!-- 06: Save, Print, Team, Install -->
+    <section class="card">
+      <div class="card-top">
+        <div class="card-title-row">
+          <span class="num">06</span>
+          <h2>저장 · 인쇄 · 공유 · 설치</h2>
+        </div>
+        <span class="badge">원클릭 작업</span>
+      </div>
+
+      <div class="icon-grid">
+        <div class="icon-tile">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#93C5FD" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          <span class="icon-tile-main">파일 저장</span>
+          <span class="icon-tile-sub">Ctrl+S (.acs.json)</span>
+        </div>
+
+        <div class="icon-tile">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#93C5FD" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+          </svg>
+          <span class="icon-tile-main">악보 인쇄</span>
+          <span class="icon-tile-sub">A4 PDF 저장</span>
+        </div>
+
+        <div class="icon-tile">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6EE7B7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+            <polyline points="16 6 12 2 8 6" />
+            <line x1="12" y1="2" x2="12" y2="15" />
+          </svg>
+          <span class="icon-tile-main">DAW 스템</span>
+          <span class="icon-tile-sub">WAV ZIP · MIDI · XML</span>
+        </div>
+
+        <div class="icon-tile">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6EE7B7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" />
+          </svg>
+          <span class="icon-tile-main">팀 폴더</span>
+          <span class="icon-tile-sub">Drive 초대 코드</span>
+        </div>
+
+        <div class="icon-tile">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FCD34D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="14" rx="2" />
+            <line x1="8" y1="20" x2="16" y2="20" />
+          </svg>
+          <span class="icon-tile-main">앱 설치</span>
+          <span class="icon-tile-sub">주소창 설치 아이콘</span>
+        </div>
+
+        <div class="icon-tile">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FCD34D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+          </svg>
+          <span class="icon-tile-main">번들 공유</span>
+          <span class="icon-tile-sub">.acsbundle.zip</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+      let ctx = null;
+      function audio() {
+        if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (ctx.state === 'suspended') ctx.resume();
+        return ctx;
+      }
+
+      function tone(midi, when, dur, amp, type) {
+        const c = audio();
+        const t = when ?? c.currentTime;
+        const o = c.createOscillator();
+        const g = c.createGain();
+        o.type = type || 'triangle';
+        o.frequency.setValueAtTime(440 * Math.pow(2, (midi - 69) / 12), t);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(amp ?? 0.12, t + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.08, dur ?? 0.3));
+        o.connect(g);
+        g.connect(c.destination);
+        o.start(t);
+        o.stop(t + Math.max(0.1, (dur ?? 0.3) + 0.03));
+      }
+
+      function drum(kind, when) {
+        const c = audio();
+        const t = when ?? c.currentTime;
+        const o = c.createOscillator();
+        const g = c.createGain();
+        if (kind === 'gung') {
+          o.type = 'sine';
+          o.frequency.setValueAtTime(140, t);
+          o.frequency.exponentialRampToValueAtTime(64, t + 0.14);
+          g.gain.setValueAtTime(0.24, t);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+          o.connect(g); g.connect(c.destination);
+          o.start(t); o.stop(t + 0.34);
+        } else {
+          o.type = 'triangle';
+          o.frequency.setValueAtTime(430, t);
+          o.frequency.exponentialRampToValueAtTime(220, t + 0.05);
+          g.gain.setValueAtTime(0.18, t);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+          o.connect(g); g.connect(c.destination);
+          o.start(t); o.stop(t + 0.09);
+        }
+      }
+
+      const appBtn = document.getElementById('appBtn');
+      if (window.location.protocol === 'file:') {
+        appBtn.href = 'http://localhost:5173/';
+        appBtn.target = '_blank';
+      }
+
+      /* 01: Modes */
+      document.querySelectorAll('[data-qmode]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('[data-qmode]').forEach((x) => x.classList.toggle('on', x === b));
+          const m = b.dataset.qmode;
+          const t = audio().currentTime;
+          if (m === 'acappella') [60, 64, 67, 72].forEach((n, i) => tone(n, t + i * 0.05, 0.55, 0.1, 'sine'));
+          if (m === 'orchestra') [48, 55, 64, 67, 72].forEach((n, i) => tone(n, t + i * 0.03, 0.65, 0.09, 'triangle'));
+          if (m === 'samulnori') {
+            drum('gung', t); drum('tta', t);
+            drum('gung', t + 0.2); drum('tta', t + 0.35);
+          }
+        });
+      });
+
+      /* 02: Mini Staff */
+      const STEPS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
+      const SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+      const qStaff = {
+        cursorIdx: 4 * 7 + 2, // E5? Wait: E4 is 4*7+2 = 30, E5 is 5*7+2 = 37
+        notes: [
+          { idx: 37, alter: 0, dot: false },
+          { idx: 36, alter: 0, dot: false },
+          { idx: 35, alter: 0, dot: false },
+        ],
+      };
+      qStaff.cursorIdx = 37;
+
+      function idxToMidi(idx, alter) {
+        const oct = Math.floor(idx / 7);
+        const step = STEPS[((idx % 7) + 7) % 7];
+        return (oct + 1) * 12 + SEMI[step] + alter;
+      }
+
+      function drawQStaff() {
+        const svg = document.getElementById('qStaffSvg');
+        const e4 = 4 * 7 + 2; // 30
+        const yOf = (idx) => 56 - (idx - e4) * 4.5;
+        let h = '';
+        for (let i = 0; i < 5; i++) {
+          const y = 56 - i * 9;
+          h += `<line x1="12" y1="${y}" x2="418" y2="${y}" stroke="#64748B" stroke-width="1.1" />`;
+        }
+        h += `<text x="16" y="52" font-size="32" fill="#1E293B" font-family="serif">𝄞</text>`;
+        let x = 66;
+        qStaff.notes.forEach((n) => {
+          const y = yOf(n.idx);
+          if (n.alter) h += `<text x="${x - 13}" y="${y + 4}" font-size="13" fill="#0F172A">♯</text>`;
+          h += `<ellipse cx="${x}" cy="${y}" rx="5.5" ry="4" transform="rotate(-16 ${x} ${y})" fill="#0F172A" />`;
+          h += `<line x1="${x + 5}" y1="${y}" x2="${x + 5}" y2="${y - 22}" stroke="#0F172A" stroke-width="1.5" />`;
+          if (n.dot) h += `<circle cx="${x + 10}" cy="${y - 1.5}" r="1.9" fill="#0F172A" />`;
+          x += 40;
+        });
+        const cy = yOf(qStaff.cursorIdx);
+        h += `<line x1="${x}" y1="14" x2="${x}" y2="66" stroke="#2563EB" stroke-width="2" stroke-dasharray="3 2" />`;
+        h += `<ellipse cx="${x}" cy="${cy}" rx="5" ry="3.5" fill="rgba(59,130,246,0.35)" stroke="#2563EB" stroke-width="1.2" />`;
+        svg.innerHTML = h;
+      }
+
+      document.getElementById('qUp').addEventListener('click', () => {
+        qStaff.cursorIdx = Math.min(42, qStaff.cursorIdx + 1);
+        tone(idxToMidi(qStaff.cursorIdx, 0), null, 0.16, 0.09);
+        drawQStaff();
+      });
+      document.getElementById('qDown').addEventListener('click', () => {
+        qStaff.cursorIdx = Math.max(28, qStaff.cursorIdx - 1);
+        tone(idxToMidi(qStaff.cursorIdx, 0), null, 0.16, 0.09);
+        drawQStaff();
+      });
+      document.getElementById('qAdd').addEventListener('click', () => {
+        if (qStaff.notes.length >= 8) qStaff.notes.shift();
+        qStaff.notes.push({ idx: qStaff.cursorIdx, alter: 0, dot: false });
+        tone(idxToMidi(qStaff.cursorIdx, 0), null, 0.25, 0.13);
+        drawQStaff();
+      });
+      document.getElementById('qSharp').addEventListener('click', () => {
+        const last = qStaff.notes[qStaff.notes.length - 1];
+        if (!last) return;
+        last.alter = last.alter ? 0 : 1;
+        tone(idxToMidi(last.idx, last.alter), null, 0.2, 0.12);
+        drawQStaff();
+      });
+      document.getElementById('qDot').addEventListener('click', () => {
+        const last = qStaff.notes[qStaff.notes.length - 1];
+        if (!last) return;
+        last.dot = !last.dot;
+        drawQStaff();
+      });
+      document.getElementById('qBack').addEventListener('click', () => {
+        qStaff.notes.pop();
+        drawQStaff();
+      });
+      document.getElementById('qStaffClear').addEventListener('click', () => {
+        qStaff.notes = [];
+        drawQStaff();
+      });
+      document.getElementById('qStaffPlay').addEventListener('click', () => {
+        let t = audio().currentTime + 0.02;
+        qStaff.notes.forEach((n) => {
+          const d = n.dot ? 0.38 : 0.26;
+          tone(idxToMidi(n.idx, n.alter), t, d * 0.9, 0.14);
+          t += d;
+        });
+      });
+      drawQStaff();
+
+      /* 03: Samulnori Mini Strip */
+      const SMAP = {
+        72: { syl: '덩', sym: 'Φ', hit: ['gung', 'tta'] },
+        73: { syl: '궁', sym: '○', hit: ['gung'] },
+        74: { syl: '따', sym: 'ㅣ', hit: ['tta'] },
+      };
+      const qs = {
+        cells: [72, null, 74, 73, null, 74],
+        sel: 0,
+        sym: false,
+        play: -1,
+        timer: null,
+      };
+      function drawQSamul() {
+        const el = document.getElementById('qSamulStrip');
+        el.innerHTML = `<div class="samul-lbl">장구</div>` + qs.cells.map((c, i) => {
+          const cls = [
+            'scell',
+            i % 3 === 0 ? 'bstart' : '',
+            i % 3 === 2 ? 'bend' : '',
+            qs.sel === i ? 'sel' : '',
+            qs.play === i ? 'play' : '',
+          ].filter(Boolean).join(' ');
+          const txt = c ? (qs.sym ? SMAP[c].sym : SMAP[c].syl) : '';
+          return `<div class="${cls}" data-qcell="${i}">${txt}</div>`;
+        }).join('');
+        el.querySelectorAll('[data-qcell]').forEach((node) => {
+          node.addEventListener('click', () => {
+            qs.sel = Number(node.dataset.qcell);
+            drawQSamul();
+          });
+        });
+      }
+      document.querySelectorAll('[data-qstroke]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const code = Number(b.dataset.qstroke);
+          qs.cells[qs.sel] = code;
+          SMAP[code].hit.forEach((h) => drum(h));
+          qs.sel = (qs.sel + 1) % 6;
+          drawQSamul();
+        });
+      });
+      document.getElementById('qSamulEmpty').addEventListener('click', () => {
+        qs.cells[qs.sel] = null;
+        drawQSamul();
+      });
+      document.getElementById('qSamulMode').addEventListener('click', (e) => {
+        qs.sym = !qs.sym;
+        e.currentTarget.classList.toggle('on', qs.sym);
+        drawQSamul();
+      });
+      document.getElementById('qSamulPlay').addEventListener('click', () => {
+        clearInterval(qs.timer);
+        let i = 0;
+        const step = () => {
+          if (i >= 6) {
+            clearInterval(qs.timer);
+            qs.play = -1;
+            drawQSamul();
+            return;
+          }
+          qs.play = i;
+          drawQSamul();
+          const c = qs.cells[i];
+          if (c) SMAP[c].hit.forEach((h) => drum(h));
+          i++;
+        };
+        step();
+        qs.timer = setInterval(step, 200);
+      });
+      drawQSamul();
+
+      /* 04: Quick Mixer */
+      const qMix = {
+        mode: 'all',
+        sel: 0,
+        parts: [
+          { name: '소프라노', midi: 76, muted: false },
+          { name: '알토', midi: 72, muted: false },
+          { name: '테너', midi: 67, muted: false },
+          { name: '베이스', midi: 48, muted: false },
+        ],
+      };
+      function qAudible(idx) {
+        if (qMix.mode === 'solo') return idx === qMix.sel;
+        if (qMix.mode === 'practice') return idx !== qMix.sel;
+        return !qMix.parts[idx].muted;
+      }
+      function drawQMix() {
+        const el = document.getElementById('qMixBars');
+        el.innerHTML = qMix.parts.map((p, idx) => {
+          const aud = qAudible(idx);
+          return `<div class="vbar ${idx === qMix.sel ? 'selected' : ''} ${aud ? '' : 'muted'}" data-qm="${idx}">
+            <span class="vbar-name">${p.name}</span>
+            <div class="vbar-meter"><span></span></div>
+            <span class="vbar-state">${aud ? '소리 ON' : '무음'}</span>
+          </div>`;
+        }).join('');
+        el.querySelectorAll('[data-qm]').forEach((node) => {
+          node.addEventListener('click', () => {
+            const i = Number(node.dataset.qm);
+            qMix.sel = i;
+            if (qMix.mode === 'all') qMix.parts[i].muted = !qMix.parts[i].muted;
+            drawQMix();
+          });
+        });
+      }
+      document.querySelectorAll('[data-qpmode]').forEach((b) => {
+        b.addEventListener('click', () => {
+          qMix.mode = b.dataset.qpmode;
+          document.querySelectorAll('[data-qpmode]').forEach((x) => x.classList.toggle('on', x === b));
+          drawQMix();
+        });
+      });
+      document.getElementById('qMixPlay').addEventListener('click', () => {
+        const t = audio().currentTime + 0.02;
+        qMix.parts.forEach((p, idx) => {
+          if (qAudible(idx)) tone(p.midi, t, 0.7, 0.1, 'sine');
+        });
+      });
+      drawQMix();
+
+      /* 05: Quick Harmony Fix Visual */
+      let qFixed = false;
+      function drawQFix() {
+        const svg = document.getElementById('qFixSvg');
+        const lbl = document.getElementById('qFixLabel');
+        const c1 = qFixed ? '#059669' : '#DC2626';
+        const y2 = qFixed ? 18 : 26;
+        svg.innerHTML = `
+          <line x1="8" y1="14" x2="172" y2="14" stroke="#94A3B8" />
+          <line x1="8" y1="24" x2="172" y2="24" stroke="#94A3B8" />
+          <line x1="8" y1="34" x2="172" y2="34" stroke="#94A3B8" />
+          <circle cx="48" cy="24" r="4.5" fill="#1E293B" />
+          <circle cx="48" cy="34" r="4.5" fill="#1E293B" />
+          <circle cx="116" cy="14" r="4.5" fill="#1E293B" />
+          <circle cx="116" cy="${y2}" r="4.5" fill="${c1}" />
+          <line x1="53" y1="24" x2="111" y2="14" stroke="#64748B" stroke-dasharray="2 2" />
+          <line x1="53" y1="34" x2="111" y2="${y2}" stroke="${c1}" stroke-width="1.6" />
+        `;
+        lbl.textContent = qFixed ? '화성 교정 완료' : '평행 5도 감지';
+        lbl.style.color = qFixed ? '#059669' : '#B45309';
+      }
+      document.getElementById('qFixToggle').addEventListener('click', (e) => {
+        qFixed = !qFixed;
+        e.currentTarget.classList.toggle('emerald', qFixed);
+        const t = audio().currentTime;
+        if (qFixed) {
+          tone(72, t, 0.35, 0.1); tone(67, t, 0.35, 0.1);
+          tone(76, t + 0.38, 0.45, 0.1); tone(72, t + 0.38, 0.45, 0.1);
+        } else {
+          tone(72, t, 0.35, 0.1); tone(65, t, 0.35, 0.1);
+          tone(74, t + 0.38, 0.45, 0.1); tone(67, t + 0.38, 0.45, 0.1);
+        }
+        drawQFix();
+      });
+      drawQFix();
+    })();
+  </script>
+</body>
+</html>

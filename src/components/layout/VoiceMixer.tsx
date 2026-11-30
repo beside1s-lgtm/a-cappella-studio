@@ -1,7 +1,7 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { mixOf, useMixer } from '../../store/mixerStore';
-import { SYNC_OFFSET_LIMIT_MS } from '../../types/playback';
+import { mixOf, takesOf, useMixer } from '../../store/mixerStore';
+import { MAX_TAKES_PER_VOICE, SYNC_OFFSET_LIMIT_MS, type VoiceRecording } from '../../types/playback';
 import { BUILTIN_SOUNDFONT_NAME, engine } from '../../audio/engine';
 import { TrashIcon } from '../icons';
 import { useT } from '../../i18n';
@@ -23,10 +23,11 @@ function formatSec(sec: number) {
  * dragging a slider re-renders one strip, not the sidebar or the score.
  */
 export const VoiceMixer = memo(function VoiceMixer({ trackId }: { trackId: string }) {
-  const { mix, rec, recordingThis } = useMixer(
+  const { mix, rec, others, recordingThis } = useMixer(
     useShallow((s) => ({
       mix: mixOf(s, trackId),
       rec: s.recordings[trackId],
+      others: s.otherTakes[trackId],
       recordingThis: s.recordingTrackId === trackId,
     })),
   );
@@ -93,10 +94,14 @@ export const VoiceMixer = memo(function VoiceMixer({ trackId }: { trackId: strin
 
       {rec && !recordingThis && (
         <div className="rounded border border-slate-700/70 bg-slate-900/60 px-2 py-1.5">
-          <div className="flex items-center justify-between text-[11px] text-slate-400">
-            <span>
-              {t(rec.kind === 'video' ? 'Video take, {len}' : 'Audio take, {len}', { len: formatSec(rec.durationSec) })}
-            </span>
+          <div className="flex items-center justify-between gap-1.5 text-[11px] text-slate-400">
+            {others?.length ? (
+              <TakePicker trackId={trackId} rec={rec} others={others} />
+            ) : (
+              <span>
+                {t(rec.kind === 'video' ? 'Video take, {len}' : 'Audio take, {len}', { len: formatSec(rec.durationSec) })}
+              </span>
+            )}
             <button
               type="button"
               onMouseDown={keep}
@@ -116,6 +121,52 @@ export const VoiceMixer = memo(function VoiceMixer({ trackId }: { trackId: strin
     </div>
   );
 });
+
+function clock(ms: number) {
+  const d = new Date(ms);
+  return `${d.getHours()}:${d.getMinutes().toString().padStart(2, '0')}`;
+}
+
+/**
+ * Chooses which kept take of the voice plays. Changing it during playback
+ * switches at once, so takes can be compared while the song runs.
+ */
+export function TakePicker({
+  trackId,
+  rec,
+  others,
+  className = 'h-6 min-w-0 flex-1 rounded border border-slate-700 bg-slate-900 px-1 text-[11px] text-slate-200',
+}: {
+  trackId: string;
+  rec: VoiceRecording;
+  others: VoiceRecording[];
+  className?: string;
+}) {
+  const t = useT();
+  const takes = takesOf({ recordings: { [trackId]: rec }, otherTakes: { [trackId]: others } }, trackId);
+  const nameOf = (r: VoiceRecording, n: number) =>
+    t('{name} ({time}, {len})', {
+      name: r.label ?? t('Take {n}', { n }),
+      time: clock(r.createdAt),
+      len: formatSec(r.durationSec),
+    });
+  return (
+    <select
+      value={rec.id}
+      onChange={(e) => useMixer.getState().chooseTake(trackId, e.target.value)}
+      onKeyDown={(e) => e.stopPropagation()}
+      aria-label={t('Take to play')}
+      title={t('Takes of this voice are kept (up to {max}). Choose one to play; the oldest is removed beyond that.', { max: MAX_TAKES_PER_VOICE })}
+      className={className}
+    >
+      {takes.map(({ rec: r }, k) => (
+        <option key={r.id} value={r.id}>
+          {nameOf(r, k + 1)}
+        </option>
+      ))}
+    </select>
+  );
+}
 
 /**
  * Sync offset. Commits are debounced so dragging during playback restarts the

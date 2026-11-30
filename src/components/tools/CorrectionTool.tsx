@@ -6,6 +6,7 @@ import { correctionOf, useTools } from '../../store/toolsStore';
 import { levelGainDb } from '../../types/dsp';
 import { retryCorrection } from '../../dsp/takeProcessor';
 import { btnCls, Note, Progress, Section } from './ui';
+import { ScoringTool } from './ScoringTool';
 import { useT } from '../../i18n';
 
 const fmtDb = (v: number) => (Number.isFinite(v) ? `${v > 0 ? '+' : ''}${v.toFixed(1)}` : '-inf');
@@ -25,6 +26,7 @@ export function CorrectionTool() {
 
   return (
     <div className="space-y-3">
+      <ScoringTool />
       <Section title="Level matching">
         <label className="flex items-center gap-2 text-xs text-slate-300">
           <input type="checkbox" checked={level.autoLevel} onChange={(e) => setLevel({ autoLevel: e.target.checked })} />

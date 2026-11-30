@@ -27,7 +27,7 @@ const field = 'h-7 rounded-md border border-slate-700 bg-slate-900 px-2 text-xs 
 const keepFocus = (e: React.MouseEvent) => e.preventDefault();
 
 function Kbd({ children }: { children: React.ReactNode }) {
-  return <kbd className="rounded bg-slate-800 px-1 font-mono text-[10px] text-slate-400">{children}</kbd>;
+  return <kbd className="hidden rounded bg-slate-800 min-[1700px]:inline px-1 font-mono text-[10px] text-slate-400">{children}</kbd>;
 }
 
 /** Text field that edits on every change but keeps its own text while focused. */
@@ -38,6 +38,7 @@ function TextField({
   width,
   label,
   list,
+  grow,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -46,6 +47,8 @@ function TextField({
   label: string;
   /** id of a <datalist> with suggestions. */
   list?: string;
+  /** Fill the room left on the row: shrinks down to a small minimum, grows up to `width` x 2. */
+  grow?: boolean;
 }) {
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
@@ -61,7 +64,7 @@ function TextField({
         onChange(e.target.value);
       }}
       className={field}
-      style={{ width }}
+      style={grow ? { flex: `1 1 ${width}px`, minWidth: 64, maxWidth: width * 2 } : { width }}
     />
   );
 }
@@ -195,19 +198,50 @@ export const SamulToolbar = memo(function SamulToolbar() {
             aria-label={t('Row repeat')}
           />
         </label>
-        <TextField value={st.note} onChange={setRowNoteText} placeholder={t('Note after the row')} width={130} label={t('Note after the row')} />
-      </div>
-
-      <div className="flex items-center gap-1 overflow-x-auto">
-        <label className="flex items-center gap-1 whitespace-nowrap text-xs text-slate-300">
+        <TextField value={st.note} onChange={setRowNoteText} placeholder={t('Note after the row')} width={130} label={t('Note after the row')} grow />
+        <div className="mx-1 h-5 w-px shrink-0 bg-slate-700" />
+        <label
+          className="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs text-slate-300"
+          title={t('Passage starts at row {n}', { n: st.mi + 1 })}
+        >
           <input
             type="checkbox"
             checked={st.hasSection}
             onChange={(e) => editSection(e.target.checked ? { title: '' } : null)}
           />
-          {t('Passage starts at row {n}', { n: st.mi + 1 })}
+          {t('Starting jangdan')}
         </label>
-        {st.hasSection && (
+        <select
+          value={ui.notation}
+          onChange={(e) => useSamul.getState().setNotation(e.target.value as 'syllable' | 'symbol')}
+          className={`${field} shrink-0`}
+          aria-label={t('Stroke notation')}
+          title={t('Stroke notation')}
+        >
+          <option value="syllable">{t('Syllables')}</option>
+          <option value="symbol">{t('Symbols')}</option>
+        </select>
+        <select
+          value={ui.order}
+          onChange={(e) => useSamul.getState().setOrder(e.target.value as SamulOrder)}
+          className={`${field} shrink-0`}
+          aria-label={t('Layout')}
+          title={t('Layout')}
+        >
+          <option value="instrument">{t('By instrument')}</option>
+          <option value="jangdan">{t('By jangdan row')}</option>
+        </select>
+        <span className="ml-1 shrink-0 whitespace-nowrap text-xs text-slate-400">
+          <span className="text-slate-200">{st.trackName}</span>
+          {'  '}
+          {t('Row {row} / Cell {cell}', { row: st.mi + 1, cell: ui.part ? `${ui.cell + 1}${ui.part === 1 ? 'a' : 'b'}` : ui.cell + 1 })}
+          {st.code !== null && <span className="ml-1 text-slate-200">{strokeByCode(st.code)?.syl}</span>}
+        </span>
+      </div>
+
+      {/* Passage fields only while the cursor row starts a passage. */}
+      {st.hasSection && (
+        <div className="flex items-center gap-1 overflow-x-auto">
           <>
             <TextField
               value={st.secJangdan}
@@ -248,41 +282,10 @@ export const SamulToolbar = memo(function SamulToolbar() {
               label={t('Cells per beat, e.g. 3 3 2 2 2')}
             />
           </>
-        )}
-        <div className="ml-auto flex shrink-0 items-center gap-1 text-xs text-slate-400" role="group" aria-label={t('Stroke notation')}>
-          <span className="whitespace-nowrap">{t('Notation')}</span>
-          <div className="flex overflow-hidden rounded-md border border-slate-700">
-            {(['syllable', 'symbol'] as const).map((n) => (
-              <button
-                key={n}
-                type="button"
-                onMouseDown={keepFocus}
-                onClick={() => useSamul.getState().setNotation(n)}
-                aria-pressed={ui.notation === n}
-                className={`h-7 whitespace-nowrap px-2.5 text-xs font-medium ${
-                  ui.notation === n ? 'bg-blue-600 text-white' : 'bg-slate-900 text-slate-300 hover:bg-slate-800'
-                }`}
-                title={n === 'syllable' ? t('Write strokes as syllables (gueum)') : t('Write strokes as symbols')}
-              >
-                {n === 'syllable' ? t('Syllables') : t('Symbols')}
-              </button>
-            ))}
-          </div>
         </div>
-        <label className="flex items-center gap-1 whitespace-nowrap text-xs text-slate-400">
-          {t('Layout')}
-          <select
-            value={ui.order}
-            onChange={(e) => useSamul.getState().setOrder(e.target.value as SamulOrder)}
-            className={field}
-          >
-            <option value="instrument">{t('By instrument')}</option>
-            <option value="jangdan">{t('By jangdan row')}</option>
-          </select>
-        </label>
-      </div>
+      )}
 
-      <div className="flex min-w-0 items-center gap-3 text-xs">
+      <div className="flex min-w-0 items-center gap-3 text-xs empty:hidden">
         <MixerMessage />
         {st.status && (
           <span className={`flex min-w-0 items-center gap-1 truncate ${st.statusTone === 'warning' ? 'text-red-300' : 'text-emerald-300'}`} title={st.status}>
@@ -290,13 +293,6 @@ export const SamulToolbar = memo(function SamulToolbar() {
             <span className="truncate">{st.status}</span>
           </span>
         )}
-        <span className="ml-auto whitespace-nowrap text-slate-400">
-          <span className="text-slate-200">{st.trackName}</span>
-          {'  '}
-          {t('Row {row} / Cell {cell}', { row: st.mi + 1, cell: ui.part ? `${ui.cell + 1}${ui.part === 1 ? 'a' : 'b'}` : ui.cell + 1 })}
-          {'  '}
-          {st.code !== null && <span className="text-slate-200">{strokeByCode(st.code)?.syl}</span>}
-        </span>
       </div>
     </footer>
   );

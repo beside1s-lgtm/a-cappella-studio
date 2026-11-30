@@ -53,7 +53,14 @@ export interface VoiceRecording {
   /** User sync offset, -500..+500 ms. Positive plays the take later. */
   offsetMs: number;
   createdAt: number;
+  /** Shown in the take list instead of the number, e.g. the team member who sent it. */
+  label?: string;
+  /** Where the take came from (e.g. "submission:<memberId>"); a new take with the same origin replaces the old one. */
+  origin?: string;
 }
+
+/** Takes kept per voice (the one in use plus earlier ones). Older ones are dropped beyond this. */
+export const MAX_TAKES_PER_VOICE = 10;
 
 /** Song time at which the take's t = 0 is heard. */
 export function recordingAlignSec(r: Pick<VoiceRecording, 'startSongSec' | 'latencyMs' | 'offsetMs'>): number {

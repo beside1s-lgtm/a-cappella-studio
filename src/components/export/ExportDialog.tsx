@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useEditor } from '../../store/projectStore';
 import { useMixer } from '../../store/mixerStore';
 import { buildStemZip, downloadStem, type StemOptions } from '../../interop/stems';
+import { buildMixdown } from '../../interop/mixdown';
 import { applyScoreImport, downloadMidi, downloadMusicXml, readScoreFile, SCORE_IMPORT_ACCEPT, type ScoreImport } from '../../interop/scoreFiles';
 import { BUNDLE_SUFFIX, buildBundle, openBundle, type OpenedBundle } from '../../interop/bundle';
 import { pickFile, saveBlob } from '../../interop/download';
@@ -54,7 +55,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center whitespace-normal bg-black/60 p-4"
       onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}
       onKeyDown={(e) => {
         // Keep Space, number keys etc. away from the score shortcuts while the dialog is open.
@@ -84,6 +85,34 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+          <Section title="Finished song (all recordings in one file)">
+            <Note>
+              {t(
+                'Mixes every recorded voice into one WAV file, as the mixer plays it: volume, mute and solo, correction and auto level. It starts at bar 1. Voices without a recording are left out.',
+              )}
+            </Note>
+            <button
+              type="button"
+              className={primaryCls}
+              disabled={disabled || !withTakes.length}
+              onClick={() =>
+                run(async () => {
+                  const r = await buildMixdown(progress);
+                  saveBlob(r.blob, r.fileName);
+                  const mins = Math.floor(r.durationSec / 60);
+                  const secs = Math.round(r.durationSec % 60);
+                  return [
+                    t('Saved {file} ({len}, 44.1 kHz stereo)', { file: r.fileName, len: `${mins}:${String(secs).padStart(2, '0')}` }),
+                    ...r.used.map((u) => t('In the mix: {name}', { name: u.name }) + (u.notes.length ? ` (${u.notes.join('; ')})` : '')),
+                    ...r.skipped.map((s) => t('Left out: {name} ({reason})', { name: s.name, reason: s.reason })),
+                  ];
+                })
+              }
+            >
+              {t('Download finished song (WAV)')}
+            </button>
+          </Section>
+
           <Section title="Audio stems for mixing (lossless WAV)">
             <div className="flex flex-wrap items-center gap-2">
               <Segment
@@ -204,6 +233,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
                 {t('Import MIDI or MusicXML')}
               </button>
             </div>
+            <Note>{t('PDF scores cannot be imported directly. Convert the PDF to MusicXML with MuseScore 4 (File > Import > PDF, converted online) or the free Audiveris app, then import it here. Printed scores usually convert well; scans, photos and handwriting may get notes wrong, so check after importing.')}</Note>
             {scoreImport && (
               <div className="space-y-1.5 rounded border border-slate-700/70 bg-slate-900/60 p-2">
                 <p className="text-xs text-slate-200">
