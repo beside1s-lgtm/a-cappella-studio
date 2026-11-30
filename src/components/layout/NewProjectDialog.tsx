@@ -4,6 +4,7 @@ import {
   createDefaultProject,
   createEnsembleProject,
   createSamulProject,
+  DEFAULT_PRESETS,
   ENSEMBLE_TEMPLATES,
   numberedNames,
   SAMUL_FRAMES,
@@ -31,6 +32,11 @@ export function NewProjectDialog({ onClose, initialMode, fromModeSwitch }: { onC
           ? createSamulProject(frame)
           : createDefaultProject(8, false);
     useEditor.getState().loadProject(project, t('New project (Ctrl+Z to go back)'));
+    onClose();
+  };
+  const isSamulSwitch = current === 'samulnori' || mode === 'samulnori';
+  const keepScoreSwitch = () => {
+    useEditor.getState().setMode(mode);
     onClose();
   };
   const tpl = ENSEMBLE_TEMPLATES.find((x) => x.id === template) ?? ENSEMBLE_TEMPLATES[0];
@@ -76,7 +82,11 @@ export function NewProjectDialog({ onClose, initialMode, fromModeSwitch }: { onC
         <div className="space-y-3 p-4">
           {fromModeSwitch && (
             <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs leading-relaxed text-amber-200">
-              {t('Samulnori uses a grid score with strokes instead of notes, so switching to or from it starts a new project. The current song can be brought back with Ctrl+Z after creating.')}
+              {t(
+                isSamulSwitch
+                  ? 'Samulnori uses a grid score with strokes instead of notes, so switching to or from it starts a new project. The current song can be brought back with Ctrl+Z after creating.'
+                  : 'Switching modes starts a new project with the parts, clefs and sounds of that mode. The current song can be brought back with Ctrl+Z after creating.',
+              )}
             </p>
           )}
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -84,6 +94,16 @@ export function NewProjectDialog({ onClose, initialMode, fromModeSwitch }: { onC
             {choice('orchestra', 'Instrumental ensemble (orchestra)', 'Instrument parts in score order, with their own clefs, ranges and sounds')}
             {choice('samulnori', 'Samulnori', 'Kkwaenggwari, jing, janggu and buk on a grid score with gueum syllables')}
           </div>
+          {mode === 'acappella' && (
+            <div className="space-y-1">
+              <p className="text-xs leading-relaxed text-slate-400">
+                {DEFAULT_PRESETS.map((p) => t(VOICE_PRESETS[p].name)).join(', ')}
+              </p>
+              <p className="text-xs text-slate-500">
+                {t('Voices can be added, renamed or removed later.')}
+              </p>
+            </div>
+          )}
           {mode === 'samulnori' && (
             <div className="space-y-2">
               <label className="flex items-center gap-2 text-xs text-slate-400">
@@ -129,7 +149,16 @@ export function NewProjectDialog({ onClose, initialMode, fromModeSwitch }: { onC
               </p>
             </div>
           )}
-          <div className="flex justify-end gap-2 pt-1">
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+            {fromModeSwitch && !isSamulSwitch && mode !== current && (
+              <button
+                type="button"
+                onClick={keepScoreSwitch}
+                className="mr-auto text-xs text-slate-400 underline-offset-2 hover:text-slate-200 hover:underline"
+              >
+                {t('Keep current score (mode only)')}
+              </button>
+            )}
             <button
               type="button"
               onClick={onClose}

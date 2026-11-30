@@ -408,9 +408,7 @@ export const HeaderBar = memo(function HeaderBar() {
         value={mode}
         onChange={(e) => {
           const next = e.target.value as ProjectMode;
-          // Samulnori stores strokes, not pitches: switching to or from it goes through a new project.
-          if (next === 'samulnori' || mode === 'samulnori') setModeSwitch(next);
-          else a.setMode(next);
+          if (next !== mode) setModeSwitch(next);
         }}
         aria-label={t('Mode')}
         title={t('Mode: a cappella choir, instrumental ensemble or samulnori')}
