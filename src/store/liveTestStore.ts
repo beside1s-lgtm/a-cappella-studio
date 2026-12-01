@@ -38,6 +38,8 @@ interface LiveTestState {
   /** Counts judged hits so the HUD can re-animate even when the error repeats. */
   hitSeq: number;
   counts: GradeCounts;
+  /** Rhythm parts: loud strokes where the score has none (they break the combo and cost accuracy). */
+  strays: number;
   judgedCount: number;
   scoreSum: number;
   timingErrorSumMs: number;
@@ -51,6 +53,7 @@ interface LiveTestState {
   updateProgress: (currentBar: number, totalBars: number, progressPct: number) => void;
   setCents: (cents: number | null) => void;
   recordGrade: (grade: LiveGrade, noteScorePct: number, timingErrMs: number | null, measureIndex: number) => void;
+  recordStray: () => void;
   setResult: (result: TakeScore) => void;
   toggleReviewMissed: () => void;
   resetRun: (trackId: string, totalBars: number) => void;
@@ -64,6 +67,11 @@ function multiplierFor(combo: number): 1 | 2 | 4 {
 }
 
 const INITIAL_COUNTS: GradeCounts = { perfect: 0, great: 0, good: 0, miss: 0 };
+
+/** An extra stroke weighs half a missed note in the live accuracy. */
+const STRAY_WEIGHT = 0.5;
+const accuracyOf = (scoreSum: number, judged: number, strays: number) =>
+  judged + strays > 0 ? Math.round(scoreSum / (judged + strays * STRAY_WEIGHT)) : null;
 
 export const useLiveTest = create<LiveTestState>()((set) => ({
   phase: 'IDLE',
@@ -80,6 +88,7 @@ export const useLiveTest = create<LiveTestState>()((set) => ({
   lastTimingMs: null,
   hitSeq: 0,
   counts: { ...INITIAL_COUNTS },
+  strays: 0,
   judgedCount: 0,
   scoreSum: 0,
   timingErrorSumMs: 0,
@@ -104,6 +113,7 @@ export const useLiveTest = create<LiveTestState>()((set) => ({
       lastTimingMs: null,
       hitSeq: 0,
       counts: { ...INITIAL_COUNTS },
+      strays: 0,
       judgedCount: 0,
       scoreSum: 0,
       timingErrorSumMs: 0,
@@ -133,7 +143,7 @@ export const useLiveTest = create<LiveTestState>()((set) => ({
       };
       const judgedCount = s.judgedCount + 1;
       const scoreSum = s.scoreSum + noteScorePct;
-      const accuracyPct = Math.round(scoreSum / judgedCount);
+      const accuracyPct = accuracyOf(scoreSum, judgedCount, s.strays);
       const hit = grade !== 'miss';
       const combo = hit ? s.combo + 1 : 0;
       const maxCombo = Math.max(s.maxCombo, combo);
@@ -164,6 +174,14 @@ export const useLiveTest = create<LiveTestState>()((set) => ({
       };
     }),
 
+  recordStray: () =>
+    set((s) => ({
+      strays: s.strays + 1,
+      combo: 0,
+      multiplier: 1,
+      accuracyPct: accuracyOf(s.scoreSum, s.judgedCount, s.strays + 1),
+    })),
+
   setResult: (result) =>
     set((s) => {
       const weak = Object.entries(result.measures)
@@ -192,6 +210,7 @@ export const useLiveTest = create<LiveTestState>()((set) => ({
       lastTimingMs: null,
       hitSeq: 0,
       counts: { ...INITIAL_COUNTS },
+      strays: 0,
       judgedCount: 0,
       scoreSum: 0,
       timingErrorSumMs: 0,

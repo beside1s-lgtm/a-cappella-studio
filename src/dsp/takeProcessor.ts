@@ -60,12 +60,21 @@ function scoreNotesFor(trackId: string, rec: VoiceRecording): ScoreNoteInput[] {
   for (const n of sorted) {
     while (si + 1 < slots.length && slots[si].end <= n.start + 1e-6) si++;
     if (n.dur < 0.04 || n.start - align < -0.1) continue;
-    out.push({ start: n.start - align, end: n.start + n.dur - align, midi: n.midi, measure: slots[si]?.measure ?? 0 });
+    out.push({
+      start: n.start - align,
+      end: n.start + n.dur - align,
+      midi: n.midi,
+      measure: slots[si]?.measure ?? 0,
+      ...(n.grace || (n.vel ?? 1) <= 0 ? { quiet: true } : {}),
+    });
   }
   return out;
 }
 
-function summarise(rec: VoiceRecording, key: string, notes: ScoredNote[], pitched: boolean): TakeScore {
+/** Rhythm parts: an extra stroke weighs half a missed note (the live judgement uses the same). */
+const EXTRA_STROKE_WEIGHT = 0.5;
+
+function summarise(rec: VoiceRecording, key: string, notes: ScoredNote[], pitched: boolean, extra = 0): TakeScore {
   let w = 0;
   let pw = 0;
   let tw = 0;
@@ -82,11 +91,11 @@ function summarise(rec: VoiceRecording, key: string, notes: ScoredNote[], pitche
     bars.set(n.measure, b);
   }
   const pitchPct = pitched ? (w > 0 ? (pw / w) * 100 : 0) : null;
-  const timingPct = notes.length ? (tw / notes.length) * 100 : 0;
+  const timingPct = notes.length ? (tw / (notes.length + extra * EXTRA_STROKE_WEIGHT)) * 100 : 0;
   const totalPct = pitchPct === null ? timingPct : 0.6 * pitchPct + 0.4 * timingPct;
   const measures: Record<number, number> = {};
   for (const [m, b] of bars) if (b.w > 0) measures[m] = b.v / b.w;
-  return { recordingId: rec.id, key, pitchPct, timingPct, totalPct, notes, measures };
+  return { recordingId: rec.id, key, pitchPct, timingPct, totalPct, notes, measures, ...(extra ? { extraStrokes: extra } : {}) };
 }
 
 const scoring = new Map<string, Running>();
@@ -109,7 +118,7 @@ async function ensureScore(trackId: string, rec: VoiceRecording) {
     rec.id,
     rec.offsetMs,
     pitched ? 'p' : 'r',
-    hash(notes.map((n) => `${n.start.toFixed(3)}:${n.end.toFixed(3)}:${n.midi}:${n.measure}`).join(',')),
+    hash(notes.map((n) => `${n.start.toFixed(3)}:${n.end.toFixed(3)}:${n.midi}:${n.measure}${n.quiet ? 'q' : ''}`).join(',')),
   ].join('|');
   if (useTools.getState().scores[trackId]?.key === key || scoring.get(trackId)?.key === key) return;
 
@@ -139,7 +148,7 @@ async function ensureScore(trackId: string, rec: VoiceRecording) {
     cancelJob = handle.cancel;
     const r = await handle.promise;
     if (cancelled) return;
-    setScore(trackId, { status: 'done', key, result: summarise(rec, key, r.notes, pitched) });
+    setScore(trackId, { status: 'done', key, result: summarise(rec, key, r.notes, pitched, r.extra) });
   } catch (err) {
     if (cancelled || err instanceof JobCancelled) return;
     setScore(trackId, { status: 'error', key, error: (err as Error).message });

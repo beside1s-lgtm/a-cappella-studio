@@ -605,8 +605,9 @@ export function ScorecardModal({
   onExit: () => void;
 }) {
   const t = useT();
-  const { score, maxCombo, counts, timingErrorSumMs, timingErrorCount, reviewMissed, toggleReviewMissed } = useLiveTest(
+  const { score, maxCombo, counts, strays, timingErrorSumMs, timingErrorCount, reviewMissed, toggleReviewMissed } = useLiveTest(
     useShallow((s) => ({
+      strays: s.strays,
       score: s.score,
       maxCombo: s.maxCombo,
       counts: s.counts,
@@ -711,6 +712,12 @@ export function ScorecardModal({
               <span className="text-rose-400">MISS</span>
               <div className="font-mono text-sm font-bold text-white">{counts.miss}</div>
             </div>
+            {strays > 0 && (
+              <div className="col-span-2 rounded-lg bg-slate-950/70 px-2.5 py-1.5">
+                <span className="text-orange-300">{t('Extra strokes')}</span>
+                <div className="font-mono text-sm font-bold text-white">{strays}</div>
+              </div>
+            )}
           </div>
         </div>
 

@@ -23,6 +23,14 @@ export interface ScoreNoteInput {
   end: number;
   midi: number;
   measure: number;
+  /** Rhythm parts: a grace or silent stroke. Not graded; a hit there is not an extra stroke. */
+  quiet?: boolean;
+}
+
+export interface ScoreTakeResult {
+  notes: ScoredNote[];
+  /** Rhythm parts: loud strokes where the score has none. */
+  extra: number;
 }
 
 const HOP = 0.01;
@@ -44,18 +52,22 @@ export function scoreTake(
   notes: ScoreNoteInput[],
   pitched: boolean,
   progress: Progress,
-): ScoredNote[] {
+): ScoreTakeResult {
   progress('Analysing take', 0);
   const { data: y, sr: ysr } = decimate(x, sr, 11000);
   const raw = yinTrack(y, ysr, HOP, 60, 1100, (p) => progress('Analysing take', p));
-  const frames = gate(raw);
   const dur = x.length / sr;
+  if (!pitched) {
+    progress('Comparing with the score', 0);
+    return scoreRhythm(raw, notes, dur);
+  }
+  const frames = gate(raw);
   const at = (sec: number) => Math.round(sec / HOP);
   const midiAt = (f: number) => frames[f]?.midi ?? NaN;
   const dbAt = (f: number) => frames[f]?.db ?? -100;
 
   progress('Comparing with the score', 0);
-  return notes.map((n, i): ScoredNote => {
+  const scored = notes.map((n, i): ScoredNote => {
     const base = { measure: n.measure, start: n.start, end: n.end, midi: n.midi };
     if (n.start >= dur - 0.05) return { ...base, pitch: pitched ? 0 : null, timing: 0, deviation: null, onsetError: null };
 
@@ -151,6 +163,85 @@ export function scoreTake(
     const deviation = devs.length >= 2 ? median(devs) : null;
     return { ...base, pitch, timing, deviation, onsetError };
   });
+  return { notes: scored, extra: 0 };
+}
+
+/* ---------------- Rhythm parts (samulnori): strokes matched one to one ---------------- */
+
+/** Attacks this far (dB) below the take's own strokes are background (a neighbour, voices). */
+const RHYTHM_LEVEL_MARGIN_DB = 14;
+/** Two attacks closer than this are one stroke. */
+const RHYTHM_REFRACTORY = 0.07;
+/** Attacks within this of a chosen stroke or a grace/silent stroke belong to it. */
+const RHYTHM_TAIL = 0.1;
+
+/**
+ * Each written stroke takes at most one attack from its own window (half the gap to its
+ * neighbours, at most ONSET_WINDOW): the loudest, and among near-equal ones the best-timed.
+ * Attacks well below the take's own strokes are ignored; other unclaimed attacks are extra
+ * strokes, so hitting everywhere cannot score.
+ */
+function scoreRhythm(frames: PitchFrame[], notes: ScoreNoteInput[], dur: number): ScoreTakeResult {
+  const dbAt = (f: number) => frames[f]?.db ?? -100;
+  const rise = (f: number) => dbAt(f + 2) - dbAt(f - 1);
+  const attacks: { t: number; db: number }[] = [];
+  for (let f = 1; f < frames.length - 3; f++) {
+    const r = rise(f);
+    if (r < 6 || dbAt(f + 2) < -50 || r < rise(f - 1) || r < rise(f + 1)) continue;
+    const t = (f + 1) * HOP;
+    const db = Math.max(dbAt(f + 1), dbAt(f + 2), dbAt(f + 3));
+    const last = attacks[attacks.length - 1];
+    if (last && t - last.t < RHYTHM_REFRACTORY) {
+      if (db > last.db) attacks[attacks.length - 1] = { t, db };
+      continue;
+    }
+    attacks.push({ t, db });
+  }
+  // The take's own stroke level: near the top of its attacks, so one freak peak does not set it.
+  const sortedDb = attacks.map((a) => a.db).sort((a, b) => a - b);
+  const ref = sortedDb.length ? sortedDb[Math.floor(sortedDb.length * 0.9)] : 0;
+  const loud = attacks.filter((a) => a.db >= ref - RHYTHM_LEVEL_MARGIN_DB);
+
+  const graded = notes.filter((n) => !n.quiet);
+  const quiet = notes.filter((n) => n.quiet).map((n) => n.start);
+  const used = new Set<number>();
+  const chosen: number[] = [];
+  const scored = graded.map((n, i): ScoredNote => {
+    const base = { measure: n.measure, start: n.start, end: n.end, midi: n.midi, pitch: null, deviation: null };
+    if (n.start >= dur - 0.05) return { ...base, timing: 0, onsetError: null };
+    const prev = graded[i - 1]?.start ?? -Infinity;
+    const next = graded[i + 1]?.start ?? Infinity;
+    const lo = n.start - Math.min(ONSET_WINDOW, (n.start - prev) / 2);
+    const hi = n.start + Math.min(ONSET_WINDOW, (next - n.start) / 2);
+    let best = -1;
+    let bestDb = -Infinity;
+    loud.forEach((a, k) => {
+      if (used.has(k) || a.t < lo || a.t > hi) return;
+      if (a.db > bestDb) bestDb = a.db;
+    });
+    loud.forEach((a, k) => {
+      if (used.has(k) || a.t < lo || a.t > hi || a.db < bestDb - 4) return;
+      if (best < 0 || Math.abs(a.t - n.start) < Math.abs(loud[best].t - n.start)) best = k;
+    });
+    if (best < 0) return { ...base, timing: 0, onsetError: null };
+    used.add(best);
+    chosen.push(loud[best].t);
+    const onsetError = loud[best].t - n.start;
+    const e = Math.abs(onsetError);
+    const timing = e <= ONSET_FULL ? 1 : e >= ONSET_WINDOW ? 0 : 1 - (e - ONSET_FULL) / (ONSET_WINDOW - ONSET_FULL);
+    return { ...base, timing, onsetError };
+  });
+
+  // Unclaimed loud attacks inside the piece are extra strokes (not a flam tail or a grace stroke).
+  const first = graded.length ? graded[0].start - ONSET_WINDOW : 0;
+  const last = graded.length ? graded[graded.length - 1].end : 0;
+  const near = (t: number, list: number[]) => list.some((x) => Math.abs(x - t) < RHYTHM_TAIL);
+  let extra = 0;
+  loud.forEach((a, k) => {
+    if (used.has(k) || a.t < first || a.t > last || near(a.t, chosen) || near(a.t, quiet)) return;
+    extra++;
+  });
+  return { notes: scored, extra };
 }
 
 /** Unvoice frames far below the take's own singing level (speaker bleed, room noise). */

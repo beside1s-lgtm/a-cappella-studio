@@ -1297,6 +1297,7 @@ export const ko: Record<string, string> = {
   'Stop and grade': '정지하고 채점',
   'Play a stroke to test the mic': '한 번 쳐서 마이크를 확인하세요',
   'Early': '빠름',
+  'Extra strokes': '악보에 없는 타',
   'Late': '느림',
   'Test: playing {part}': '테스트: {part} 연주 중',
   'Mic check': '마이크 확인',

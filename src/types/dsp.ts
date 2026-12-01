@@ -98,6 +98,8 @@ export interface TakeScore {
   notes: ScoredNote[];
   /** Per written bar: overall 0..1, or absent when the bar had no scored notes. */
   measures: Record<number, number>;
+  /** Rhythm parts: strokes where the score has none (they lower the timing grade). */
+  extraStrokes?: number;
 }
 
 export type ScoreJob =

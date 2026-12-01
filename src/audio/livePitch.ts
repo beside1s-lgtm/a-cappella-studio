@@ -12,6 +12,12 @@ export interface LiveReading {
   midi: number;
 }
 
+/** A detected attack: when it began (AudioContext time) and how loud it peaked (dBFS). */
+export interface LiveOnset {
+  t: number;
+  db: number;
+}
+
 export interface LivePitchDetector {
   sample(minHz?: number, maxHz?: number): LiveReading;
   /**
@@ -19,7 +25,7 @@ export interface LivePitchDetector {
    * captured sound. Detected on the audio stream itself (~3 ms steps), so their timing
    * does not depend on how often the screen redraws.
    */
-  takeOnsets(): number[];
+  takeOnsets(): LiveOnset[];
   dispose(): void;
 }
 
@@ -36,6 +42,12 @@ const ONSET_RISE_DB = 8;
 const ONSET_MIN_DB = -50;
 /** Two attacks closer than this are one stroke (rattle, flam). */
 const ONSET_REFRACTORY_SEC = 0.07;
+/** Blocks after an attack over which its peak loudness is measured (~21 ms at 48 kHz). */
+const ONSET_PEAK_BLOCKS = 8;
+/** An attack must peak this far (dB) above the background noise floor. */
+const ONSET_OVER_FLOOR_DB = 14;
+/** How fast (dB/s) the noise floor creeps up toward louder steady noise; it drops at once. */
+const FLOOR_RISE_DB_PER_SEC = 3;
 
 const WORKLET_CODE = `
 class LiveRingProcessor extends AudioWorkletProcessor {
@@ -160,7 +172,12 @@ export function createLivePitchDetector(ctx: AudioContext, stream: MediaStream):
   // Attack detection: level per SUB-sample block against the mean of the blocks before it.
   const levels: number[] = new Array(ONSET_HISTORY).fill(0); // linear mean-square power
   let lastOnset = -Infinity;
-  let onsets: number[] = [];
+  let onsets: LiveOnset[] = [];
+  /** Background level (dB): follows quiet blocks at once, louder steady noise slowly. */
+  let floorDb = -100;
+  /** Attack still measuring its peak: emitted once ONSET_PEAK_BLOCKS blocks have passed. */
+  let pending: { t: number; db: number; floor: number; left: number } | null = null;
+  const floorStep = (FLOOR_RISE_DB_PER_SEC * SUB) / sr;
   /** Scans the newest `count` samples of `frame`, whose last sample ends at context time `endT`. */
   const scanOnsets = (frame: Float32Array, count: number, endT: number) => {
     const n = frame.length;
@@ -176,11 +193,22 @@ export function createLivePitchDetector(ctx: AudioContext, stream: MediaStream):
       const meanDb = mean > 1e-10 ? 10 * Math.log10(mean) : -100;
       // Time of the block's first sample: the attack began within it.
       const t = endT - (n - b) / sr;
+      if (pending) {
+        pending.db = Math.max(pending.db, db);
+        if (--pending.left <= 0) {
+          // Too little above the steady background: noise swelling, not a stroke.
+          if (pending.db - pending.floor >= ONSET_OVER_FLOOR_DB) {
+            onsets.push({ t: pending.t, db: pending.db });
+            if (onsets.length > 64) onsets.shift();
+          }
+          pending = null;
+        }
+      }
       if (db >= ONSET_MIN_DB && db - meanDb >= ONSET_RISE_DB && t - lastOnset >= ONSET_REFRACTORY_SEC) {
         lastOnset = t;
-        onsets.push(t);
-        if (onsets.length > 64) onsets.shift();
+        pending = { t, db, floor: floorDb, left: ONSET_PEAK_BLOCKS };
       }
+      floorDb = db < floorDb ? db : Math.min(db, floorDb + floorStep);
       levels.shift();
       levels.push(p);
     }

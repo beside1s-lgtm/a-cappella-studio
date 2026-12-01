@@ -39,7 +39,7 @@ export type WorkerResult =
   | { kind: 'melody'; result: MelodyExtractResult }
   | { kind: 'level'; result: { activeRmsDb: number; peakDb: number } }
   | { kind: 'correct'; data: Float32Array; stats: CorrectionStats }
-  | { kind: 'score'; notes: ScoredNote[] }
+  | { kind: 'score'; notes: ScoredNote[]; extra: number }
   | { kind: 'harmony'; result: HarmonyResult }
   | { kind: 'suggest'; chords: string[] };
 

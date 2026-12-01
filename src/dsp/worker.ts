@@ -78,8 +78,8 @@ ctx.onmessage = (ev: MessageEvent<WorkerJob>) => {
         break;
       }
       case 'score': {
-        const notes = scoreTake(job.pcm, job.sampleRate, job.notes, job.pitched, progress);
-        post({ type: 'done', result: { kind: 'score', notes } });
+        const { notes, extra } = scoreTake(job.pcm, job.sampleRate, job.notes, job.pitched, progress);
+        post({ type: 'done', result: { kind: 'score', notes, extra } });
         break;
       }
       case 'harmony': {

@@ -108,12 +108,25 @@ interface RhythmTarget {
   post: number;
 }
 
+interface RhythmCandidate {
+  onset: number;
+  db: number;
+}
+
 interface RhythmState {
   /** Notes array the targets were built from (a resume rebuilds the timeline). */
   notes: TimedNote[] | null;
   targets: RhythmTarget[];
+  /** Grace and silent strokes: a hit near one is neither judged nor counted as extra. */
+  quiet: number[];
   /** First target not yet past its window. */
   sweep: number;
+  /** Attacks heard in a target's window, waiting for the pick (key: target position). */
+  open: Map<number, RhythmCandidate[]>;
+  /** Onset chosen for each judged target, so its tail (flam, rebound) is not an extra stroke. */
+  chosen: Map<number, number>;
+  /** Recent peaks of the player's own strokes (dB, normalised to full velocity). */
+  peaks: number[];
 }
 
 const MAX_PARTICLES = 60;
@@ -189,8 +202,27 @@ function resetPools(p: Pools) {
 }
 
 function freshRhythm(): RhythmState {
-  return { notes: null, targets: [], sweep: 0 };
+  return { notes: null, targets: [], quiet: [], sweep: 0, open: new Map(), chosen: new Map(), peaks: [] };
 }
+
+/** How long an attack waits for a louder one in the same window before it is judged. */
+const RHYTHM_HOLD_SEC = 0.05;
+/** Attacks are reported ~20 ms after they start (peak measurement); windows close this much later. */
+const RHYTHM_SLACK_SEC = 0.06;
+/** Attacks this far (dB) below the player's own strokes are someone else (a neighbour, voices). */
+const RHYTHM_LEVEL_MARGIN_DB = 14;
+/** Attacks within this of a chosen stroke or a grace/silent stroke are part of it. */
+const RHYTHM_TAIL_SEC = 0.1;
+const RHYTHM_PEAK_HISTORY = 8;
+
+/** The player's stroke level: second loudest recent stroke (one freak peak does not set it). */
+function playerLevel(peaks: number[]): number | null {
+  if (peaks.length < 2) return null;
+  const s = [...peaks].sort((a, b) => b - a);
+  return s.length >= 3 ? s[1] : s[s.length - 1];
+}
+
+const velDb = (vel: number | undefined) => 20 * Math.log10(Math.max(0.05, vel ?? 1));
 
 /** Seconds before a note's start in which its onset may be detected (never reaching back to the previous note). */
 const PRE_WINDOW_SEC = 0.25;
@@ -424,6 +456,26 @@ export function LiveTestFeedback({
       }
     };
 
+    /** Floats an "EXTRA" tag on the player's row where a stroke with no note landed. */
+    const showStray = (tl: SongTimeline, onset: number) => {
+      const geo = geometryRef.current;
+      if (!geo) return;
+      const pos = positionAt(tl, Math.max(0, onset));
+      const r = geo.noteRect(trackId, pos.measureIndex, pos.tick, 1);
+      if (!r) return;
+      for (let i = 0; i < texts.length; i++) {
+        if (texts[i].active) continue;
+        texts[i].active = true;
+        texts[i].x = r.x + r.w / 2;
+        texts[i].y = r.y + r.h / 2 - 14;
+        texts[i].label = 'EXTRA';
+        texts[i].color = '#FB923C';
+        texts[i].life = 0;
+        texts[i].maxLife = 0.6;
+        break;
+      }
+    };
+
     /** Marks a judged note on the score and bursts the effect at it. */
     const showJudgement = (tl: SongTimeline, n: TimedNote, grade: LiveGrade) => {
       const geo = geometryRef.current;
@@ -554,7 +606,10 @@ export function LiveTestFeedback({
             // First frame, or a resume rebuilt the timeline: same strokes, same indices.
             rs.notes = notes;
             rs.targets = rhythmTargets(notes);
+            rs.quiet = notes.filter((n) => n.grace || (n.vel ?? 1) <= 0).map((n) => n.start);
             rs.sweep = 0;
+            rs.open.clear();
+            rs.chosen.clear();
           }
           const det = detectorRef.current;
           // The fallback (no AudioWorklet) detector finds attacks while sampling.
@@ -568,6 +623,7 @@ export function LiveTestFeedback({
           // Each attack is placed by its own audio-clock time, so a first stroke played a hair early
           // (still inside the count-in) is judged too; count-in clicks fall before every window.
           {
+            const level = playerLevel(rs.peaks);
             const judge = (target: RhythmTarget, grade: LiveGrade, errSec: number | null) => {
               judgedRef.current.add(target.index);
               const n = notes[target.index];
@@ -575,24 +631,75 @@ export function LiveTestFeedback({
               useLiveTest.getState().recordGrade(grade, RHYTHM_PCT[grade], errSec === null ? null : Math.round(errSec * 1000), mi);
               showJudgement(tl, n, grade);
             };
+            const stray = (onset: number) => {
+              // Until the player's own level is known, a neighbour could pass for them: no penalty yet.
+              if (level === null) return;
+              useLiveTest.getState().recordStray();
+              showStray(tl, onset);
+            };
+            /** Loud enough to be the player at this velocity (anyone counts until their level is known). */
+            const isPlayer = (db: number, vel: number | undefined) =>
+              level === null || db - velDb(vel) >= level - RHYTHM_LEVEL_MARGIN_DB;
+            const nearQuiet = (onset: number) => rs.quiet.some((q) => Math.abs(q - onset) <= RHYTHM_TAIL_SEC);
+            const windowOf = (onset: number) => {
+              for (let k = Math.max(0, rs.sweep - 2); k < rs.targets.length; k++) {
+                const tg = rs.targets[k];
+                if (onset < tg.start - tg.pre) return -1;
+                if (onset <= tg.start + tg.post) return k;
+              }
+              return -1;
+            };
 
-            for (const at of attacks) {
-              const song = engine.songSecAtCtx(at);
+            for (const a of attacks) {
+              const song = engine.songSecAtCtx(a.t);
               if (song === null) continue;
               const onset = song - compSec;
-              for (let k = rs.sweep; k < rs.targets.length; k++) {
-                const tg = rs.targets[k];
-                if (onset < tg.start - tg.pre) break;
-                if (judgedRef.current.has(tg.index) || onset > tg.start + tg.post) continue;
-                const err = onset - tg.start;
-                judge(tg, rhythmGrade(err), err);
-                break;
+              const k = windowOf(onset);
+              const tg = k >= 0 ? rs.targets[k] : null;
+              if (tg && !judgedRef.current.has(tg.index)) {
+                // Background (quieter than the player) is ignored; the rest wait for the pick.
+                if (!isPlayer(a.db, notes[tg.index].vel)) continue;
+                const list = rs.open.get(k);
+                if (list) list.push({ onset, db: a.db });
+                else rs.open.set(k, [{ onset, db: a.db }]);
+                continue;
+              }
+              // No stroke to claim it: an extra stroke, unless it is background, a grace/silent
+              // stroke, or the tail of a stroke already judged. Before the song, nothing counts.
+              if (onset < 0 || !isPlayer(a.db, 1) || nearQuiet(onset)) continue;
+              const c = k >= 0 ? rs.chosen.get(k) : undefined;
+              if (c !== undefined && Math.abs(onset - c) < RHYTHM_TAIL_SEC) continue;
+              if (transport === 'recording') stray(onset);
+            }
+
+            // Pick each waiting window's stroke: the loudest attack (the player is nearest the mic);
+            // among near-equal ones the best-timed. Other loud attacks well apart are extra strokes.
+            for (const [k, list] of [...rs.open]) {
+              const tg = rs.targets[k];
+              if (sec <= list[0].onset + RHYTHM_HOLD_SEC && sec <= tg.start + tg.post + RHYTHM_SLACK_SEC) continue;
+              rs.open.delete(k);
+              const loud = Math.max(...list.map((c) => c.db));
+              let best = list[0];
+              for (const c of list) {
+                if (c.db < loud - 4) continue;
+                if (best.db < loud - 4 || Math.abs(c.onset - tg.start) < Math.abs(best.onset - tg.start)) best = c;
+              }
+              const err = best.onset - tg.start;
+              rs.chosen.set(k, best.onset);
+              rs.peaks.push(best.db - velDb(notes[tg.index].vel));
+              if (rs.peaks.length > RHYTHM_PEAK_HISTORY) rs.peaks.shift();
+              judge(tg, rhythmGrade(err), err);
+              for (const c of list) {
+                if (c !== best && c.db >= loud - 6 && Math.abs(c.onset - best.onset) >= RHYTHM_TAIL_SEC && !nearQuiet(c.onset)) {
+                  stray(c.onset);
+                }
               }
             }
+
             // Strokes whose window has closed without a hit.
             while (transport === 'recording' && rs.sweep < rs.targets.length) {
               const tg = rs.targets[rs.sweep];
-              if (sec <= tg.start + tg.post) break;
+              if (sec <= tg.start + tg.post + RHYTHM_SLACK_SEC || rs.open.has(rs.sweep)) break;
               if (!judgedRef.current.has(tg.index)) judge(tg, 'miss', null);
               rs.sweep++;
             }
