@@ -6,7 +6,7 @@
  */
 
 export interface LiveReading {
-  /** Signal level in dBFS (approx -100..0). */
+  /** Signal level in dBFS (approx -100..0) over the whole analysis frame (~46 ms). */
   db: number;
   /** Detected MIDI pitch (fractional), or NaN when unpitched / quiet. */
   midi: number;
@@ -14,10 +14,28 @@ export interface LiveReading {
 
 export interface LivePitchDetector {
   sample(minHz?: number, maxHz?: number): LiveReading;
+  /**
+   * Attacks (drum strokes) found since the last call, as AudioContext times of the
+   * captured sound. Detected on the audio stream itself (~3 ms steps), so their timing
+   * does not depend on how often the screen redraws.
+   */
+  takeOnsets(): number[];
   dispose(): void;
 }
 
 const FRAME_SIZE = 2048;
+/** Samples posted by the worklet per message (and analysed for attacks). */
+const HOP = 512;
+/** Attack detection step (samples): one level value per block. */
+const SUB = 128;
+/** Blocks of history an attack must rise above (~20 ms at 48 kHz). */
+const ONSET_HISTORY = 8;
+/** Rise (dB) over the recent mean level that counts as an attack. */
+const ONSET_RISE_DB = 8;
+/** Quietest level (dBFS) that can be an attack. */
+const ONSET_MIN_DB = -50;
+/** Two attacks closer than this are one stroke (rattle, flam). */
+const ONSET_REFRACTORY_SEC = 0.07;
 
 const WORKLET_CODE = `
 class LiveRingProcessor extends AudioWorkletProcessor {
@@ -35,18 +53,20 @@ class LiveRingProcessor extends AudioWorkletProcessor {
       this.pos = (this.pos + 1) % ${FRAME_SIZE};
     }
     this.hop += ch.length;
-    if (this.hop >= 512) {
+    if (this.hop >= ${HOP}) {
+      const hop = this.hop;
       this.hop = 0;
       const out = new Float32Array(${FRAME_SIZE});
       const tail = ${FRAME_SIZE} - this.pos;
       out.set(this.buf.subarray(this.pos), 0);
       out.set(this.buf.subarray(0, this.pos), tail);
-      this.port.postMessage(out, [out.buffer]);
+      // t: AudioContext time just after the newest sample in the frame.
+      this.port.postMessage({ frame: out, hop, t: currentTime + ch.length / sampleRate }, [out.buffer]);
     }
     return true;
   }
 }
-registerProcessor('live-ring-processor', LiveRingProcessor);
+registerProcessor('live-ring-processor-v2', LiveRingProcessor);
 `;
 
 const registeredContexts = new WeakSet<AudioContext>();
@@ -133,8 +153,38 @@ export function createLivePitchDetector(ctx: AudioContext, stream: MediaStream):
   let workletBuf: Float32Array | null = null;
   let workletNode: AudioWorkletNode | null = null;
   let disposed = false;
+  let lastSampleT: number | null = null;
   const sr = ctx.sampleRate;
   const hist: [number, number, number] = [NaN, NaN, NaN];
+
+  // Attack detection: level per SUB-sample block against the mean of the blocks before it.
+  const levels: number[] = new Array(ONSET_HISTORY).fill(0); // linear mean-square power
+  let lastOnset = -Infinity;
+  let onsets: number[] = [];
+  /** Scans the newest `count` samples of `frame`, whose last sample ends at context time `endT`. */
+  const scanOnsets = (frame: Float32Array, count: number, endT: number) => {
+    const n = frame.length;
+    const from = n - Math.min(count, n);
+    for (let b = from; b + SUB <= n; b += SUB) {
+      let p = 0;
+      for (let i = b; i < b + SUB; i++) p += frame[i] * frame[i];
+      p /= SUB;
+      let mean = 0;
+      for (const v of levels) mean += v;
+      mean /= levels.length;
+      const db = p > 1e-10 ? 10 * Math.log10(p) : -100;
+      const meanDb = mean > 1e-10 ? 10 * Math.log10(mean) : -100;
+      // Time of the block's first sample: the attack began within it.
+      const t = endT - (n - b) / sr;
+      if (db >= ONSET_MIN_DB && db - meanDb >= ONSET_RISE_DB && t - lastOnset >= ONSET_REFRACTORY_SEC) {
+        lastOnset = t;
+        onsets.push(t);
+        if (onsets.length > 64) onsets.shift();
+      }
+      levels.shift();
+      levels.push(p);
+    }
+  };
 
   if (typeof AudioWorkletNode !== 'undefined' && ctx.audioWorklet) {
     const attach = async () => {
@@ -149,9 +199,10 @@ export function createLivePitchDetector(ctx: AudioContext, stream: MediaStream):
         }
       }
       if (disposed) return;
-      workletNode = new AudioWorkletNode(ctx, 'live-ring-processor');
-      workletNode.port.onmessage = (e: MessageEvent<Float32Array>) => {
-        workletBuf = e.data;
+      workletNode = new AudioWorkletNode(ctx, 'live-ring-processor-v2');
+      workletNode.port.onmessage = (e: MessageEvent<{ frame: Float32Array; hop: number; t: number }>) => {
+        workletBuf = e.data.frame;
+        scanOnsets(e.data.frame, e.data.hop, e.data.t);
       };
       source.connect(workletNode);
     };
@@ -168,6 +219,11 @@ export function createLivePitchDetector(ctx: AudioContext, stream: MediaStream):
       } else {
         analyser.getFloatTimeDomainData(fallbackBuf);
         buf = fallbackBuf;
+        // No worklet: look for attacks in what arrived since the last frame (coarser timing).
+        const now = ctx.currentTime;
+        const fresh = lastSampleT === null ? HOP : Math.round((now - lastSampleT) * sr);
+        lastSampleT = now;
+        scanOnsets(buf, Math.max(SUB, Math.min(FRAME_SIZE, fresh)), now);
       }
       let sum = 0;
       for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
@@ -184,6 +240,11 @@ export function createLivePitchDetector(ctx: AudioContext, stream: MediaStream):
       hist[1] = hist[2];
       hist[2] = raw;
       return { db, midi: median3(hist[0], hist[1], hist[2]) };
+    },
+    takeOnsets() {
+      const out = onsets;
+      onsets = [];
+      return out;
     },
     dispose() {
       disposed = true;

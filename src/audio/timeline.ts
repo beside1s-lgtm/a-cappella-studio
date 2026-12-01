@@ -21,6 +21,8 @@ export interface TimedNote {
   vel?: number;
   /** Score event ids (multiple when tied) for live test feedback. */
   eventIds?: string[];
+  /** Samulnori grace stroke sounding just before its main stroke (not judged on its own). */
+  grace?: boolean;
 }
 
 export interface TrackTimeline {
@@ -180,14 +182,21 @@ function samulNotes(t: VoiceTrack, measureLengths: number[], secPerTick: number)
         if (e.grace) {
           const g = strokeByCode(pitchToMidi(e.grace));
           if (g && g.vel > 0) {
-            notes.push({ start: Math.max(0, start - GRACE_SEC), dur: GRACE_SEC, midi: g.code, vel: Math.min(1, g.vel * gain) });
+            notes.push({
+              start: Math.max(0, start - GRACE_SEC),
+              dur: GRACE_SEC,
+              midi: g.code,
+              vel: Math.min(1, g.vel * gain),
+              eventIds: [e.id],
+              grace: true,
+            });
           }
         }
         if (stroke && stroke.vel > 0) {
-          notes.push({ start, dur: ticks * secPerTick, midi: stroke.code, vel: Math.min(1, stroke.vel * gain) });
+          notes.push({ start, dur: ticks * secPerTick, midi: stroke.code, vel: Math.min(1, stroke.vel * gain), eventIds: [e.id] });
         } else if (stroke) {
           // Stop stroke (ut): silent, but the voice damps the ringing instrument.
-          notes.push({ start, dur: ticks * secPerTick, midi: stroke.code, vel: 0 });
+          notes.push({ start, dur: ticks * secPerTick, midi: stroke.code, vel: 0, eventIds: [e.id] });
         }
       }
       tick += ticks;

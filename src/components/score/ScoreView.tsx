@@ -111,7 +111,7 @@ export function ScoreView({ onlyTrackId, scale }: Props) {
     >
       <div ref={innerRef} className="relative w-max min-w-full py-6 pr-6">
         <Playhead containerRef={innerRef} />
-        <LiveTestFeedback containerRef={innerRef} />
+        <LiveTestFeedback containerRef={innerRef} pinnedLeft={gutter} />
         <div className="flex" style={{ minHeight: height }}>
           <div className="sticky left-0 z-20 shrink-0 bg-[#FAF9F6]" style={{ width: gutter }}>
             {PLAYER_ONLY && tracks.map((t, i) => (

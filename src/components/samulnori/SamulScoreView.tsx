@@ -13,6 +13,8 @@ import type { VoiceTrack } from '../../types/score';
 import { PLAYER_ONLY } from '../../mobile/playerMode';
 import { MIX_BUTTONS_W, PlayerPartLabel } from '../player/PartMixButtons';
 import { jumpToCursorBar } from '../layout/TransportControls';
+import { LiveTestFeedback, type LiveGeometry } from '../score/LiveTestFeedback';
+import { useLiveTest } from '../../store/liveTestStore';
 
 /**
  * Samulnori grid score editor: every instrument on one long line (no wrapping),
@@ -28,6 +30,8 @@ const NAME_W = 76 + (PLAYER_ONLY ? MIX_BUTTONS_W + 4 : 0);
 const ABOVE = 16; // room for badges and accents, the same for every bar so a line stays straight
 const LINE_GAP = 10;
 const NUM_H = 16;
+/** Left padding of the line area (`pl-2`): lines start at LINE_PAD + NAME_W. */
+const LINE_PAD = 8;
 
 /**
  * Geometry of one bar on the continuous line: no end cap, and only the first
@@ -107,6 +111,8 @@ function SamulPlayhead({
 }) {
   const running = useMixer((s) => RUNNING.has(s.transport) || (s.transport === 'stopped' && s.pausedSec !== null));
   const recording = useMixer((s) => s.transport === 'recording' || s.transport === 'countIn');
+  // The live test draws its own playhead laser; this line then only drives the auto-scroll.
+  const testing = useLiveTest((s) => s.phase !== 'IDLE' && s.phase !== 'MIC_CHECK');
   const lineRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -146,7 +152,7 @@ function SamulPlayhead({
       ref={lineRef}
       aria-hidden="true"
       className={`pointer-events-none absolute left-2 z-[5] w-0.5 ${recording ? 'bg-red-500' : 'bg-emerald-500'}`}
-      style={{ display: 'none', top, height, willChange: 'transform' }}
+      style={{ display: 'none', top, height, willChange: 'transform', opacity: testing ? 0 : 1 }}
     />
   );
 }
@@ -167,6 +173,7 @@ export const SamulScoreView = memo(function SamulScoreView({ onlyTrackId, readOn
   // Build the instrument sounds ahead of the first play.
   useEffect(() => warmSamulSounds(getAudioContext().sampleRate), []);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const linesRef = useRef<HTMLDivElement>(null);
   const [picker, setPicker] = useState(false);
   // A second click on the same cell closes the picker; a click on another cell moves it there.
   const openPicker = useCallback(
@@ -244,6 +251,27 @@ export const SamulScoreView = memo(function SamulScoreView({ onlyTrackId, readOn
   xOf.current = (m: number, tick: number) =>
     m < 0 || m >= xs.length ? null : xs[m] + geos[m].lead + Math.min(tick / CELL, geo.cells) * geo.cellW;
 
+  // Live test layout: the stroke cells in the line area's coordinates, straight from the grid geometry.
+  const liveGeometry: LiveGeometry = {
+    pinnedLeft: LINE_PAD + NAME_W,
+    playheadX: (m, tick) => {
+      const x = xOf.current(m, tick);
+      return x === null ? null : LINE_PAD + NAME_W + x;
+    },
+    playheadSpan: () => ({ top: headH, height: linesH }),
+    noteRect: (trackId, m, tick, durTicks) => {
+      const ti = project.tracks.findIndex((t) => t.id === trackId);
+      const x = xOf.current(m, tick);
+      if (ti < 0 || x === null) return null;
+      const w = Math.max(geo.cellW / 2, Math.min(geo.cellW, (durTicks / CELL) * geo.cellW));
+      return { x: LINE_PAD + NAME_W + x, y: headH + tops[ti] + ABOVE, w, h: geo.rowH };
+    },
+    barRect: (m) =>
+      m < 0 || m >= xs.length
+        ? null
+        : { left: LINE_PAD + NAME_W + xs[m] + geos[m].lead, top: headH, width: geo.cells * geo.cellW, height: linesH },
+  };
+
   const cursor =
     trackIndex >= 0 && mi < project.measureCount
       ? {
@@ -262,7 +290,8 @@ export const SamulScoreView = memo(function SamulScoreView({ onlyTrackId, readOn
       <div className="sticky left-0 px-6 pt-4 pb-2 text-lg font-bold" style={{ width: 'max-content' }}>
         {project.title}
       </div>
-      <div className="relative w-max pr-10 pb-24 pl-2">
+      <div ref={linesRef} className="relative w-max pr-10 pb-24 pl-2">
+        <LiveTestFeedback containerRef={linesRef} geometry={liveGeometry} />
         <SamulPlayhead
           scrollRef={scrollRef}
           xOf={xOf}

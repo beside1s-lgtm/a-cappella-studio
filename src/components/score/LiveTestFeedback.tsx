@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { engine } from '../../audio/engine';
 import { getAudioContext } from '../../audio/context';
 import { createLivePitchDetector, type LivePitchDetector } from '../../audio/livePitch';
-import { positionAt } from '../../audio/timeline';
+import { positionAt, type SongTimeline, type TimedNote } from '../../audio/timeline';
 import { isSamulPreset } from '../../samulnori/strokes';
 import { useLiveTest, type LiveGrade } from '../../store/liveTestStore';
 import { useMixer } from '../../store/mixerStore';
@@ -15,6 +15,32 @@ interface CachedBox {
   w: number;
   h: number;
   measureIndex: number;
+}
+
+interface Rect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Where things are on a score view, in the coordinate space of the container
+ * passed to LiveTestFeedback. The staff view (VexFlow) works without one, from
+ * the rendered columns; the samulnori grid supplies its own, computed from its
+ * cell geometry (no DOM reads).
+ */
+export interface LiveGeometry {
+  /** x of a play position, or null outside the score. */
+  playheadX(mi: number, tick: number): number | null;
+  /** Vertical span of the playhead laser. */
+  playheadSpan(): { top: number; height: number } | null;
+  /** Box of a note / stroke cell of a part. */
+  noteRect(trackId: string, mi: number, tick: number, durTicks: number): { x: number; y: number; w: number; h: number } | null;
+  /** Box of a whole bar (every part), for the missed-bar review. */
+  barRect(mi: number): Rect | null;
+  /** Width of the instrument names pinned at the left edge; effects are clipped out of it. */
+  pinnedLeft: number;
 }
 
 interface NoteAccumulator {
@@ -63,6 +89,31 @@ interface RibbonPoint {
   y: number;
   color: string;
   sec: number;
+}
+
+/** A judged stroke cell, kept coloured for the rest of the run (samulnori grid). */
+interface CellMark {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  grade: LiveGrade;
+}
+
+/** A stroke that is judged on its own: its time and the onset window around it. */
+interface RhythmTarget {
+  index: number;
+  start: number;
+  pre: number;
+  post: number;
+}
+
+interface RhythmState {
+  /** Notes array the targets were built from (a resume rebuilds the timeline). */
+  notes: TimedNote[] | null;
+  targets: RhythmTarget[];
+  /** First target not yet past its window. */
+  sweep: number;
 }
 
 const MAX_PARTICLES = 60;
@@ -137,8 +188,43 @@ function resetPools(p: Pools) {
   p.ribbonHead = 0;
 }
 
+function freshRhythm(): RhythmState {
+  return { notes: null, targets: [], sweep: 0 };
+}
+
 /** Seconds before a note's start in which its onset may be detected (never reaching back to the previous note). */
 const PRE_WINDOW_SEC = 0.25;
+
+/* Rhythm (samulnori) judgement: timing only. */
+const RHYTHM_PERFECT_SEC = 0.05;
+const RHYTHM_GREAT_SEC = 0.1;
+const RHYTHM_GOOD_SEC = 0.16;
+
+function rhythmGrade(errSec: number): LiveGrade {
+  const a = Math.abs(errSec);
+  return a <= RHYTHM_PERFECT_SEC ? 'perfect' : a <= RHYTHM_GREAT_SEC ? 'great' : a <= RHYTHM_GOOD_SEC ? 'good' : 'miss';
+}
+
+const RHYTHM_PCT: Record<LiveGrade, number> = { perfect: 100, great: 85, good: 60, miss: 0 };
+
+/** Strokes judged on their own: sounding strokes, not grace notes or silent stops; windows split the gaps. */
+function rhythmTargets(notes: TimedNote[]): RhythmTarget[] {
+  const idx: number[] = [];
+  notes.forEach((n, i) => {
+    if (!n.grace && (n.vel ?? 1) > 0) idx.push(i);
+  });
+  return idx.map((i, k) => {
+    const start = notes[i].start;
+    const prev = k > 0 ? notes[idx[k - 1]].start : -Infinity;
+    const next = k < idx.length - 1 ? notes[idx[k + 1]].start : Infinity;
+    return {
+      index: i,
+      start,
+      pre: Math.min(RHYTHM_GOOD_SEC, (start - prev) / 2),
+      post: Math.min(RHYTHM_GOOD_SEC, (next - start) / 2),
+    };
+  });
+}
 
 const fold = (d: number) => d - 12 * Math.round(d / 12);
 const pitchDiff = (sung: number, target: number) =>
@@ -148,17 +234,31 @@ const midiToHz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 /**
  * High-FPS Canvas VFX & real-time note evaluator for Performance Test Mode.
  * Renders nothing (null) in Normal Score Playback Mode.
- * All VexFlow coordinates are cached during MIC_CHECK / debounced resize so
- * zero layout thrashing occurs inside the 60fps requestAnimationFrame loop.
+ * Sung parts are judged on pitch and onset; samulnori parts on timing only
+ * (attack detection matched to the stroke grid, rhythm-game style).
  */
-export function LiveTestFeedback({ containerRef }: { containerRef: React.RefObject<HTMLDivElement | null> }) {
+export function LiveTestFeedback({
+  containerRef,
+  geometry,
+  pinnedLeft = 0,
+}: {
+  containerRef: React.RefObject<HTMLDivElement | null>;
+  /** Layout of a non-staff view (samulnori grid); the staff view leaves it out. */
+  geometry?: LiveGeometry;
+  /** Staff view: width of the pinned part names. */
+  pinnedLeft?: number;
+}) {
   const phase = useLiveTest((s) => s.phase);
   const trackId = useLiveTest((s) => s.trackId);
   const reviewMissed = useLiveTest((s) => s.reviewMissed);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const geometryRef = useRef<LiveGeometry | undefined>(geometry);
+  geometryRef.current = geometry;
+  const pinnedLeftRef = useRef(pinnedLeft);
+  pinnedLeftRef.current = pinnedLeft;
   const cachedBoxesRef = useRef<Map<string, CachedBox>>(new Map());
-  const cachedColsRef = useRef<Map<number, { left: number; top: number; height: number; width: number }>>(new Map());
+  const cachedColsRef = useRef<Map<number, Rect>>(new Map());
   const detectorRef = useRef<LivePitchDetector | null>(null);
   /** Stream the current detector listens to (a restart opens a new microphone stream). */
   const detectorStreamRef = useRef<MediaStream | null>(null);
@@ -167,12 +267,14 @@ export function LiveTestFeedback({ containerRef }: { containerRef: React.RefObje
   if (!poolsRef.current) poolsRef.current = createPools();
   const judgedRef = useRef<Set<number>>(new Set());
   const accRef = useRef<Map<number, NoteAccumulator>>(new Map());
+  const rhythmRef = useRef<RhythmState>(freshRhythm());
+  const marksRef = useRef<CellMark[]>([]);
   const lastPlayheadXRef = useRef<number | null>(null);
   const lastTargetYRef = useRef<number>(120);
   /** Level of the previous analysed frame, kept across effect re-runs so a phase change is not read as an attack. */
   const prevDbRef = useRef(-100);
 
-  // Build / refresh coordinate cache only during MIC_CHECK or debounced resize.
+  // Staff view: build / refresh the coordinate cache once per run and on (debounced) resize.
   useEffect(() => {
     if (phase === 'IDLE') {
       cachedBoxesRef.current.clear();
@@ -180,12 +282,12 @@ export function LiveTestFeedback({ containerRef }: { containerRef: React.RefObje
       return;
     }
     const box = containerRef.current;
-    if (!box) return;
+    if (!box || geometryRef.current) return;
 
     const rebuildCache = () => {
       const br = box.getBoundingClientRect();
       const nextNotes = new Map<string, CachedBox>();
-      const nextCols = new Map<number, { left: number; top: number; height: number; width: number }>();
+      const nextCols = new Map<number, Rect>();
 
       columnRegistry.forEach((entry, mi) => {
         const cr = entry.el.getBoundingClientRect();
@@ -226,6 +328,8 @@ export function LiveTestFeedback({ containerRef }: { containerRef: React.RefObje
     if (phase === 'IDLE' || phase === 'MIC_CHECK' || phase === 'COUNTDOWN') {
       judgedRef.current.clear();
       accRef.current.clear();
+      rhythmRef.current = freshRhythm();
+      marksRef.current = [];
       lastPlayheadXRef.current = null;
       if (poolsRef.current) resetPools(poolsRef.current);
       if (box) {
@@ -240,7 +344,7 @@ export function LiveTestFeedback({ containerRef }: { containerRef: React.RefObje
     }
   }, [phase, containerRef]);
 
-  // Main 60fps Canvas VFX & pitch-evaluation loop (active ONLY during ACTIVE / PAUSED / RESUME_COUNTDOWN / RESULT review).
+  // Main 60fps canvas VFX & evaluation loop (count-in, test, pause, resume count-in, missed-bar review).
   useEffect(() => {
     const canvas = canvasRef.current;
     const clearCanvas = () => {
@@ -320,6 +424,28 @@ export function LiveTestFeedback({ containerRef }: { containerRef: React.RefObje
       }
     };
 
+    /** Marks a judged note on the score and bursts the effect at it. */
+    const showJudgement = (tl: SongTimeline, n: TimedNote, grade: LiveGrade) => {
+      const geo = geometryRef.current;
+      if (geo) {
+        const pos = positionAt(tl, n.start);
+        const r = geo.noteRect(trackId, pos.measureIndex, pos.tick, n.dur / tl.secPerTick);
+        if (r) {
+          marksRef.current.push({ ...r, grade });
+          spawnBurst(r.x + r.w / 2, r.y + r.h / 2, grade);
+        }
+        return;
+      }
+      const ids = n.eventIds ?? [];
+      for (const id of ids) {
+        box.querySelectorAll<SVGElement>(`[data-note-id="${id}"]`).forEach((el) => {
+          el.setAttribute('data-grade', grade);
+        });
+      }
+      const nb = ids[0] ? cachedBoxesRef.current.get(ids[0]) : undefined;
+      if (nb) spawnBurst(nb.x, nb.y, grade);
+    };
+
     const project = useEditor.getState().project;
     const totalBars = project.measureCount;
     const track = project.tracks.find((t) => t.id === trackId);
@@ -345,16 +471,27 @@ export function LiveTestFeedback({ containerRef }: { containerRef: React.RefObje
       const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastTs) / 1000));
       lastTs = nowMs;
 
+      // Where the (sticky) canvas sits over the container: works whatever comes before the
+      // container in the scroll view (e.g. the samulnori title) and however far it is scrolled.
+      const cr = canvas.getBoundingClientRect();
+      const br = box.getBoundingClientRect();
+      const viewLeft = cr.left - br.left;
+      const viewTop = cr.top - br.top;
       const { dpr, vw, vh } = syncCanvasSize();
-      const scrollLeft = scrollView.scrollLeft;
-      const scrollTop = scrollView.scrollTop;
+      const geo = geometryRef.current;
+      const pinned = geo ? geo.pinnedLeft : pinnedLeftRef.current;
 
       ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx2d.clearRect(0, 0, vw, vh);
       ctx2d.save();
-      ctx2d.translate(-scrollLeft, -scrollTop);
+      ctx2d.translate(-viewLeft, -viewTop);
+      // Keep effects off the pinned part names.
+      ctx2d.beginPath();
+      ctx2d.rect(viewLeft + pinned, viewTop, Math.max(0, vw - pinned), vh);
+      ctx2d.clip();
 
       const curPhase = useLiveTest.getState().phase;
+      const barRect = (mi: number) => (geo ? geo.barRect(mi) : cachedColsRef.current.get(mi) ?? null);
 
       // Review Missed Notes highlight in RESULT phase
       if (curPhase === 'RESULT' && useLiveTest.getState().reviewMissed) {
@@ -363,8 +500,8 @@ export function LiveTestFeedback({ containerRef }: { containerRef: React.RefObje
         ctx2d.strokeStyle = 'rgba(244, 63, 94, 0.55)';
         ctx2d.lineWidth = 2;
         for (const mi of missed) {
-          const col = cachedColsRef.current.get(mi);
-          if (!col || col.left + col.width < scrollLeft || col.left > scrollLeft + vw) continue;
+          const col = barRect(mi);
+          if (!col || col.left + col.width < viewLeft || col.left > viewLeft + vw) continue;
           ctx2d.fillRect(col.left, col.top, col.width, col.height);
           ctx2d.strokeRect(col.left + 1, col.top + 1, col.width - 2, col.height - 2);
         }
@@ -394,22 +531,80 @@ export function LiveTestFeedback({ containerRef }: { containerRef: React.RefObje
         const mixerState = useMixer.getState();
 
         if (tl && pos) {
-          const colEntry = columnRegistry.get(pos.measureIndex);
-          const colRect = cachedColsRef.current.get(pos.measureIndex);
-          if (colEntry && colRect) {
-            lastPlayheadXRef.current = colRect.left + xForTick(colEntry.marks, pos.tick) * colEntry.scale;
+          if (geo) {
+            const x = geo.playheadX(pos.measureIndex, pos.tick);
+            if (x !== null) lastPlayheadXRef.current = x;
+          } else {
+            const colEntry = columnRegistry.get(pos.measureIndex);
+            const colRect = cachedColsRef.current.get(pos.measureIndex);
+            if (colEntry && colRect) {
+              lastPlayheadXRef.current = colRect.left + xForTick(colEntry.marks, pos.tick) * colEntry.scale;
+            }
           }
           const pct = rawSec !== null && tl.totalSec > 0 ? Math.min(100, Math.max(0, Math.round((rawSec / tl.totalSec) * 100))) : 0;
           useLiveTest.getState().updateProgress(pos.measureIndex + 1, totalBars, pct);
         }
 
-        if (tl && rawSec !== null && mixerState.transport === 'recording') {
+        const transport = mixerState.transport;
+        if (!pitched && tl && rawSec !== null && (transport === 'recording' || transport === 'countIn')) {
+          /* ---------------- Rhythm (samulnori): attacks matched to the stroke grid ---------------- */
+          const notes = tl.tracks.find((t) => t.trackId === trackId)?.notes ?? [];
+          const rs = rhythmRef.current;
+          if (rs.notes !== notes) {
+            // First frame, or a resume rebuilt the timeline: same strokes, same indices.
+            rs.notes = notes;
+            rs.targets = rhythmTargets(notes);
+            rs.sweep = 0;
+          }
+          const det = detectorRef.current;
+          // The fallback (no AudioWorklet) detector finds attacks while sampling.
+          det?.sample();
+          const compSec = engine.getInputLatencySec() + mixerState.liveSyncOffsetMs / 1000;
+          const sec = rawSec - compSec;
+          // Attacks come stamped with the audio clock, so a slow or throttled frame rate
+          // delays the effect but never the measured timing.
+          const attacks = det ? det.takeOnsets() : [];
+
+          // Each attack is placed by its own audio-clock time, so a first stroke played a hair early
+          // (still inside the count-in) is judged too; count-in clicks fall before every window.
+          {
+            const judge = (target: RhythmTarget, grade: LiveGrade, errSec: number | null) => {
+              judgedRef.current.add(target.index);
+              const n = notes[target.index];
+              const mi = positionAt(tl, n.start).measureIndex;
+              useLiveTest.getState().recordGrade(grade, RHYTHM_PCT[grade], errSec === null ? null : Math.round(errSec * 1000), mi);
+              showJudgement(tl, n, grade);
+            };
+
+            for (const at of attacks) {
+              const song = engine.songSecAtCtx(at);
+              if (song === null) continue;
+              const onset = song - compSec;
+              for (let k = rs.sweep; k < rs.targets.length; k++) {
+                const tg = rs.targets[k];
+                if (onset < tg.start - tg.pre) break;
+                if (judgedRef.current.has(tg.index) || onset > tg.start + tg.post) continue;
+                const err = onset - tg.start;
+                judge(tg, rhythmGrade(err), err);
+                break;
+              }
+            }
+            // Strokes whose window has closed without a hit.
+            while (transport === 'recording' && rs.sweep < rs.targets.length) {
+              const tg = rs.targets[rs.sweep];
+              if (sec <= tg.start + tg.post) break;
+              if (!judgedRef.current.has(tg.index)) judge(tg, 'miss', null);
+              rs.sweep++;
+            }
+          }
+        } else if (pitched && tl && rawSec !== null && transport === 'recording') {
+          /* ---------------- Sung parts: pitch + onset ---------------- */
           const tlTrack = tl.tracks.find((t) => t.trackId === trackId);
           const notes = tlTrack?.notes ?? [];
 
           let minHz = 70;
           let maxHz = 1050;
-          if (pitched && notes.length) {
+          if (notes.length) {
             let lo = Infinity;
             let hi = -Infinity;
             for (const n of notes) {
@@ -454,38 +649,25 @@ export function LiveTestFeedback({ containerRef }: { containerRef: React.RefObje
               const valid = !Number.isNaN(reading.midi);
               const diff = valid ? Math.abs(pitchDiff(reading.midi, n.midi)) : Infinity;
               const isMatch = diff <= 1.0;
-              const isHit = reading.db >= -42;
 
               let entry = accRef.current.get(i);
               if (!entry) {
-                // Something already sounding when the window opens (a held repeated pitch, a
-                // ringing drum) is not an onset: wait for a fresh attack instead.
-                entry = { pitchSum: 0, frames: 0, onsetSec: null, wasSounding: pitched ? isMatch : isHit };
+                // A pitch already held when the window opens (a repeated note sung legato)
+                // is not an onset: wait for a fresh attack instead.
+                entry = { pitchSum: 0, frames: 0, onsetSec: null, wasSounding: isMatch };
                 accRef.current.set(i, entry);
               }
 
-              if (pitched) {
+              if (entry.onsetSec === null && isMatch && (!entry.wasSounding || dbJump >= 4)) {
+                entry.onsetSec = sec;
+              }
+              entry.wasSounding = isMatch;
 
-                if (entry.onsetSec === null && isMatch && (!entry.wasSounding || dbJump >= 4)) {
-                  entry.onsetSec = sec;
-                }
-                entry.wasSounding = isMatch;
-
-                if (sec >= n.start - 0.02 && sec <= nEnd + 0.03) {
-                  entry.frames++;
-                  if (valid) {
-                    const credit = diff <= 0.5 ? 1 : diff >= 1.0 ? 0 : 1 - (diff - 0.5) / 0.5;
-                    entry.pitchSum += credit;
-                  }
-                }
-              } else {
-                if (entry.onsetSec === null && isHit && (!entry.wasSounding || dbJump >= 4)) {
-                  entry.onsetSec = sec;
-                }
-                entry.wasSounding = isHit;
-                if (sec >= n.start - 0.02 && sec <= nEnd + 0.03) {
-                  entry.frames++;
-                  entry.pitchSum += reading.db >= -32 ? 1 : reading.db >= -42 ? 0.6 : 0;
+              if (sec >= n.start - 0.02 && sec <= nEnd + 0.03) {
+                entry.frames++;
+                if (valid) {
+                  const credit = diff <= 0.5 ? 1 : diff >= 1.0 ? 0 : 1 - (diff - 0.5) / 0.5;
+                  entry.pitchSum += credit;
                 }
               }
             }
@@ -506,7 +688,7 @@ export function LiveTestFeedback({ containerRef }: { containerRef: React.RefObje
                 timingScore = 0.75;
               }
 
-              const total = pitched ? 0.6 * pitchScore + 0.4 * timingScore : timingScore;
+              const total = 0.6 * pitchScore + 0.4 * timingScore;
               let grade: LiveGrade = 'miss';
               if (total >= 0.9) grade = 'perfect';
               else if (total >= 0.72) grade = 'great';
@@ -514,20 +696,12 @@ export function LiveTestFeedback({ containerRef }: { containerRef: React.RefObje
 
               const mi = positionAt(tl, n.start).measureIndex;
               useLiveTest.getState().recordGrade(grade, Math.round(total * 100), errMs, mi);
-
-              const ids = n.eventIds ?? [];
-              for (const id of ids) {
-                box.querySelectorAll<SVGElement>(`[data-note-id="${id}"]`).forEach((el) => {
-                  el.setAttribute('data-grade', grade);
-                });
-              }
-              const nb = ids[0] ? cachedBoxesRef.current.get(ids[0]) : undefined;
-              if (nb) spawnBurst(nb.x, nb.y, grade);
+              showJudgement(tl, n, grade);
             }
           }
 
           // Update HUD tuner cents & live pitch ribbon
-          if (pitched && !Number.isNaN(reading.midi) && activeNoteMidi !== null) {
+          if (!Number.isNaN(reading.midi) && activeNoteMidi !== null) {
             const signedDiff = pitchDiff(reading.midi, activeNoteMidi);
             // Clamped to ±99 so the HUD can still tell "way off" (red) from the ±50 scale edge.
             const cents = Math.max(-99, Math.min(99, Math.round(signedDiff * 100)));
@@ -556,6 +730,20 @@ export function LiveTestFeedback({ containerRef }: { containerRef: React.RefObje
         }
       }
 
+      // Judged stroke cells (samulnori grid), coloured for the rest of the run.
+      const marks = marksRef.current;
+      for (let i = 0; i < marks.length; i++) {
+        const m = marks[i];
+        if (m.x + m.w < viewLeft || m.x > viewLeft + vw) continue;
+        const color = GRADE_COLOR[m.grade];
+        ctx2d.globalAlpha = 0.2;
+        ctx2d.fillStyle = color;
+        ctx2d.fillRect(m.x + 1, m.y + 1, m.w - 2, m.h - 2);
+        ctx2d.globalAlpha = 0.95;
+        ctx2d.fillRect(m.x + 2, m.y + m.h - 4, m.w - 4, 3);
+      }
+      ctx2d.globalAlpha = 1;
+
       // Draw live pitch ribbon (off-screen culled)
       ctx2d.lineWidth = 3;
       ctx2d.lineCap = 'round';
@@ -565,7 +753,7 @@ export function LiveTestFeedback({ containerRef }: { containerRef: React.RefObje
         const a = ribbon[aIdx];
         const b = ribbon[bIdx];
         if (!a.active || !b.active || b.x < a.x || b.sec - a.sec > 0.15) continue;
-        if (b.x < scrollLeft || a.x > scrollLeft + vw) continue;
+        if (b.x < viewLeft || a.x > viewLeft + vw) continue;
         ctx2d.strokeStyle = b.color;
         ctx2d.beginPath();
         ctx2d.moveTo(a.x, a.y);
@@ -575,10 +763,15 @@ export function LiveTestFeedback({ containerRef }: { containerRef: React.RefObje
 
       // Draw glowing playhead laser (frozen cleanly during PAUSED / RESUME_COUNTDOWN)
       const px = lastPlayheadXRef.current;
-      if (px !== null && px >= scrollLeft - 40 && px <= scrollLeft + vw + 40) {
-        const col = cachedColsRef.current.values().next().value;
-        const top = col ? col.top : scrollTop;
-        const height = col ? col.height : vh;
+      if (px !== null && px >= viewLeft - 40 && px <= viewLeft + vw + 40) {
+        let span: { top: number; height: number } | null;
+        if (geo) span = geo.playheadSpan();
+        else {
+          const col = cachedColsRef.current.values().next().value;
+          span = col ? { top: col.top, height: col.height } : null;
+        }
+        const top = span ? span.top : viewTop;
+        const height = span ? span.height : vh;
 
         const trail = ctx2d.createLinearGradient(px - 36, 0, px, 0);
         trail.addColorStop(0, 'rgba(6, 182, 212, 0)');
@@ -606,7 +799,7 @@ export function LiveTestFeedback({ containerRef }: { containerRef: React.RefObje
           sw.active = false;
           continue;
         }
-        if (sw.x < scrollLeft - 40 || sw.x > scrollLeft + vw + 40) continue;
+        if (sw.x < viewLeft - 40 || sw.x > viewLeft + vw + 40) continue;
         const t = sw.life / sw.maxLife;
         ctx2d.globalAlpha = 1 - t;
         ctx2d.strokeStyle = sw.color;
@@ -628,7 +821,7 @@ export function LiveTestFeedback({ containerRef }: { containerRef: React.RefObje
         p.x += p.vx * dt;
         p.y += p.vy * dt;
         p.vy += 120 * dt;
-        if (p.x < scrollLeft - 20 || p.x > scrollLeft + vw + 20) continue;
+        if (p.x < viewLeft - 20 || p.x > viewLeft + vw + 20) continue;
         ctx2d.globalAlpha = 1 - p.life / p.maxLife;
         ctx2d.fillStyle = p.color;
         ctx2d.beginPath();
@@ -647,7 +840,7 @@ export function LiveTestFeedback({ containerRef }: { containerRef: React.RefObje
           ft.active = false;
           continue;
         }
-        if (ft.x < scrollLeft - 60 || ft.x > scrollLeft + vw + 60) continue;
+        if (ft.x < viewLeft - 60 || ft.x > viewLeft + vw + 60) continue;
         const t = ft.life / ft.maxLife;
         const y = ft.y - t * 22;
         ctx2d.globalAlpha = t < 0.2 ? t / 0.2 : 1 - (t - 0.2) / 0.8;

@@ -12,7 +12,7 @@ import { useT } from '../../i18n';
 import type { PartRef, TestRecord } from '../../team/types';
 import type { TakeScore } from '../../types/dsp';
 import { StopIcon } from '../icons';
-import { ArcadeHud, CountdownOverlay, MicCheckOverlay, PauseModal, ScorecardModal } from './TestOverlays';
+import { ArcadeHud, CountdownOverlay, MicCheckOverlay, PauseModal, ScorecardModal, useRhythmOnly } from './TestOverlays';
 
 const LOCAL_KEY = 'sss.localTests.v1';
 type LocalTests = Record<string, Record<string, TestRecord>>;
@@ -102,6 +102,7 @@ export function PartTest({
   );
   const { transport, message } = useMixer(useShallow((s) => ({ transport: s.transport, message: s.message })));
   const activeTrack = testTrackId ?? track;
+  const rhythmOnly = useRhythmOnly(activeTrack);
   const rec = useMixer((s) => s.recordings[activeTrack] ?? null);
   const job = useTools((s) => s.scores[activeTrack]);
 
@@ -290,7 +291,9 @@ export function PartTest({
                 <span className="h-3 w-3 shrink-0 animate-pulse rounded-full bg-rose-500" />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-semibold text-slate-100">
-                    {t('Test: singing {part}', { part: partName(activeTrack) })}
+                    {rhythmOnly
+                      ? t('Test: playing {part}', { part: partName(activeTrack) })
+                      : t('Test: singing {part}', { part: partName(activeTrack) })}
                   </div>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-300">
                     <span className="tabular-nums">

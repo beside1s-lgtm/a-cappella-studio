@@ -33,6 +33,10 @@ interface LiveTestState {
   multiplier: 1 | 2 | 4;
   /** Instantaneous pitch deviation in cents (-50..+50), or null when silent. */
   cents: number | null;
+  /** Signed timing error (ms, + = late) of the latest judged hit, for the rhythm HUD; null before any. */
+  lastTimingMs: number | null;
+  /** Counts judged hits so the HUD can re-animate even when the error repeats. */
+  hitSeq: number;
   counts: GradeCounts;
   judgedCount: number;
   scoreSum: number;
@@ -73,6 +77,8 @@ export const useLiveTest = create<LiveTestState>()((set) => ({
   maxCombo: 0,
   multiplier: 1,
   cents: null,
+  lastTimingMs: null,
+  hitSeq: 0,
   counts: { ...INITIAL_COUNTS },
   judgedCount: 0,
   scoreSum: 0,
@@ -95,6 +101,8 @@ export const useLiveTest = create<LiveTestState>()((set) => ({
       maxCombo: 0,
       multiplier: 1,
       cents: null,
+      lastTimingMs: null,
+      hitSeq: 0,
       counts: { ...INITIAL_COUNTS },
       judgedCount: 0,
       scoreSum: 0,
@@ -140,6 +148,8 @@ export const useLiveTest = create<LiveTestState>()((set) => ({
           : s.missedMeasures;
 
       return {
+        lastTimingMs: timingErrMs ?? s.lastTimingMs,
+        hitSeq: s.hitSeq + 1,
         counts,
         judgedCount,
         scoreSum,
@@ -179,6 +189,8 @@ export const useLiveTest = create<LiveTestState>()((set) => ({
       maxCombo: 0,
       multiplier: 1,
       cents: null,
+      lastTimingMs: null,
+      hitSeq: 0,
       counts: { ...INITIAL_COUNTS },
       judgedCount: 0,
       scoreSum: 0,

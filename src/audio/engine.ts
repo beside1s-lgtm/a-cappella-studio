@@ -364,6 +364,15 @@ class TransportEngine {
     return this.fromSec + (this.ctx.currentTime - outputLatency(this.ctx) - this.songStartCtx);
   }
 
+  /**
+   * Song position the listener was hearing at an AudioContext time (e.g. the capture
+   * time of a microphone sample), or null when stopped.
+   */
+  songSecAtCtx(ctxTime: number): number | null {
+    if (!this.running || !this.ctx) return null;
+    return this.fromSec + (ctxTime - outputLatency(this.ctx) - this.songStartCtx);
+  }
+
   getPlayhead(): { measureIndex: number; tick: number } | null {
     const paused = useMixer.getState().pausedSec;
     if (!this.running && paused !== null && this.timeline) return positionAt(this.timeline, paused);

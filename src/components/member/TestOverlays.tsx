@@ -6,6 +6,7 @@ import { resumeAudio } from '../../audio/context';
 import { createLivePitchDetector, type LivePitchDetector } from '../../audio/livePitch';
 import { calibrateMicSync } from '../../audio/syncCalibration';
 import { eventTicks, measureCapacity } from '../../lib/music';
+import { isSamulPreset } from '../../samulnori/strokes';
 import { useT } from '../../i18n';
 import { useLiveTest } from '../../store/liveTestStore';
 import { useMixer } from '../../store/mixerStore';
@@ -23,6 +24,14 @@ function midiLabel(midi: number): { note: string; hz: number } | null {
   const octave = Math.floor(rounded / 12) - 1;
   const hz = Math.round(440 * Math.pow(2, (midi - 69) / 12));
   return { note: `${name}${octave}`, hz };
+}
+
+/** Samulnori parts are judged on timing only (no pitch). */
+export function useRhythmOnly(trackId: string | null | undefined): boolean {
+  return useEditor((s) => {
+    const tr = trackId ? s.project.tracks.find((t) => t.id === trackId) : undefined;
+    return !!tr && isSamulPreset(tr.preset);
+  });
 }
 
 function isPickupMeasure(trackId: string): boolean {
@@ -58,6 +67,7 @@ export function MicCheckOverlay({
 }) {
   const t = useT();
   const liveSyncOffsetMs = useMixer((s) => s.liveSyncOffsetMs);
+  const rhythmOnly = useRhythmOnly(track);
   const [micReady, setMicReady] = useState(false);
   const [micError, setMicError] = useState<string | null>(null);
   const [level, setLevel] = useState(0); // 0..16 segments
@@ -195,7 +205,7 @@ export function MicCheckOverlay({
           <div className="flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-950/80 px-2.5 py-1">
             <span className={`h-2 w-2 rounded-full ${micReady ? 'bg-emerald-400 shadow-[0_0_8px_#10B981]' : 'bg-amber-400'}`} />
             <span className="font-mono text-xs text-slate-200">
-              {reading ? `${reading.note} · ${reading.hz} Hz` : micError ? t('Mic error') : micReady ? t('Listening…') : t('Connecting…')}
+              {reading && !rhythmOnly ? `${reading.note} · ${reading.hz} Hz` : micError ? t('Mic error') : micReady ? t('Listening…') : t('Connecting…')}
             </span>
           </div>
         </div>
@@ -205,7 +215,13 @@ export function MicCheckOverlay({
           <div className="mb-[clamp(0.2rem,1dvh,0.375rem)] flex items-center justify-between text-[11px] text-slate-400">
             <span>{t('Input level')}</span>
             <span className={micError ? 'text-rose-300' : undefined}>
-              {micError ? micError : micReady ? t('Sing or play a note to test the mic') : t('Requesting permission…')}
+              {micError
+                ? micError
+                : micReady
+                  ? rhythmOnly
+                    ? t('Play a stroke to test the mic')
+                    : t('Sing or play a note to test the mic')
+                  : t('Requesting permission…')}
             </span>
           </div>
           <div className="grid grid-cols-[repeat(16,minmax(0,1fr))] gap-1">
@@ -392,15 +408,25 @@ export function CountdownOverlay({ trackId, resuming }: { trackId: string; resum
 
 export function ArcadeHud({ onPause, onExit }: { onPause: () => void; onExit: () => void }) {
   const t = useT();
-  const { phase, score, combo, multiplier, cents } = useLiveTest(
+  const { phase, score, combo, multiplier, cents, trackId, lastTimingMs, hitSeq } = useLiveTest(
     useShallow((s) => ({
       phase: s.phase,
       score: s.score,
       combo: s.combo,
       multiplier: s.multiplier,
       cents: s.cents,
+      trackId: s.trackId,
+      lastTimingMs: s.lastTimingMs,
+      hitSeq: s.hitSeq,
     })),
   );
+  const rhythmOnly = useRhythmOnly(trackId);
+
+  // Rhythm meter: ±160 ms (the GOOD window) across the bar; early to the left, late to the right.
+  const timingPosPct = lastTimingMs === null ? 50 : Math.max(0, Math.min(100, 50 + (lastTimingMs / 160) * 50));
+  const absTiming = lastTimingMs === null ? null : Math.abs(lastTimingMs);
+  const timingColor =
+    absTiming === null ? 'bg-slate-600' : absTiming <= 50 ? 'bg-emerald-400' : absTiming <= 100 ? 'bg-lime-400' : absTiming <= 160 ? 'bg-amber-400' : 'bg-rose-500';
 
   const glowCls =
     multiplier >= 4
@@ -439,7 +465,32 @@ export function ArcadeHud({ onPause, onExit }: { onPause: () => void; onExit: ()
         </motion.div>
       </div>
 
-      {/* Compact Real-Time Pitch Tuner Bar (-50c to +50c) */}
+      {rhythmOnly ? (
+        /* Timing meter: where the last stroke landed against the beat */
+        <div className="hidden max-w-xs flex-1 flex-col items-center sm:flex">
+          <div className="mb-1 flex w-full justify-between text-[10px] text-slate-400">
+            <span>{t('Early')}</span>
+            <span className="font-mono text-slate-200">
+              {lastTimingMs === null ? '—' : lastTimingMs > 0 ? `+${lastTimingMs}ms` : `${lastTimingMs}ms`}
+            </span>
+            <span>{t('Late')}</span>
+          </div>
+          <div className="relative h-2 w-full rounded-full bg-slate-800">
+            {/* PERFECT zone (±50 ms) */}
+            <div className="absolute top-0 h-full rounded-full bg-emerald-500/25" style={{ left: '34.4%', width: '31.2%' }} />
+            <div className="absolute left-1/2 top-0 h-full w-0.5 -translate-x-1/2 bg-slate-400" />
+            <motion.div
+              key={hitSeq}
+              initial={{ scale: 1.8 }}
+              animate={{ scale: 1 }}
+              transition={{ type: 'spring', stiffness: 500, damping: 22 }}
+              className={`absolute top-1/2 -ml-1.5 -mt-1.5 h-3 w-3 rounded-full ${timingColor}`}
+              style={{ left: `${timingPosPct}%` }}
+            />
+          </div>
+        </div>
+      ) : (
+      /* Compact Real-Time Pitch Tuner Bar (-50c to +50c) */
       <div className="hidden max-w-xs flex-1 flex-col items-center sm:flex">
         <div className="mb-1 flex w-full justify-between font-mono text-[10px] text-slate-400">
           <span>-50c</span>
@@ -454,6 +505,7 @@ export function ArcadeHud({ onPause, onExit }: { onPause: () => void; onExit: ()
           />
         </div>
       </div>
+      )}
 
       <div className="flex items-center gap-1.5">
         {phase === 'ACTIVE' && (
