@@ -117,6 +117,18 @@ export class OverdubRecorder {
     return result;
   }
 
+  /** Pauses active recording without finalizing the take (for test-mode pause). */
+  pause() {
+    if (this.audioRec.state === 'recording') this.audioRec.pause();
+    if (this.videoRec?.state === 'recording') this.videoRec.pause();
+  }
+
+  /** Resumes paused recording. */
+  resume() {
+    if (this.audioRec.state === 'paused') this.audioRec.resume();
+    if (this.videoRec?.state === 'paused') this.videoRec.resume();
+  }
+
   /** Turns the microphone / camera off. */
   release() {
     this.stream.getTracks().forEach((t) => t.stop());

@@ -8,6 +8,7 @@ import { useTools } from '../../store/toolsStore';
 import { gradeTone } from '../tools/ScoringTool';
 import { MeasureColumn } from './MeasureColumn';
 import { Playhead } from './Playhead';
+import { LiveTestFeedback } from './LiveTestFeedback';
 import { barRepeatView, repeatExtraWidth } from './drawRepeats';
 import { measureMinWidth, type ColumnCursor, type TrackRenderInput } from './renderColumn';
 import { PLAYER_ONLY } from '../../mobile/playerMode';
@@ -110,6 +111,7 @@ export function ScoreView({ onlyTrackId, scale }: Props) {
     >
       <div ref={innerRef} className="relative w-max min-w-full py-6 pr-6">
         <Playhead containerRef={innerRef} />
+        <LiveTestFeedback containerRef={innerRef} />
         <div className="flex" style={{ minHeight: height }}>
           <div className="sticky left-0 z-20 shrink-0 bg-[#FAF9F6]" style={{ width: gutter }}>
             {PLAYER_ONLY && tracks.map((t, i) => (

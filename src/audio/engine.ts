@@ -4,7 +4,7 @@ import { recordingAlignSec, type VoiceRecording } from '../types/playback';
 import type { VoiceTrack } from '../types/score';
 import { instrumentOf } from '../lib/instruments';
 import { getAudioContext, outputLatency, resumeAudio } from './context';
-import { buildTimeline, firstSlotStart, positionAt, type SongTimeline } from './timeline';
+import { buildTimeline, firstSlotStart, lastSlotEnd, positionAt, type SongTimeline } from './timeline';
 import { unwarpSec, warpSec } from './holds';
 import { dbAt, dbToGain, fpSettleDb, stressPeakDb } from '../lib/dynamics';
 import { isSamulPreset } from '../samulnori/strokes';
@@ -70,6 +70,15 @@ class TransportEngine {
   private timeline: SongTimeline | null = null;
   private running = false;
   private fromSec = 0;
+  private loopEndSec: number | null = null;
+  private loopStartMeasure = 0;
+  private loopRemaining = 1;
+  private countInBeatsCount = 0;
+  private testPaused = false;
+  private pendingRecorderResume = false;
+  private resumeTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Song time (s) of the first recorded sample; kept across test pause/resume. */
+  private recordStartSongSec = 0;
   private songStartCtx = 0;
   private noteIndex = new Map<string, number>();
   private clicks: Click[] = [];
@@ -395,15 +404,98 @@ class TransportEngine {
     await this.start(fallbackMeasure, false, at ?? undefined);
   }
 
+  /** Active microphone MediaStream while recording/testing, or null. */
+  getLiveStream(): MediaStream | null {
+    return this.recorder?.stream ?? null;
+  }
+
+  /** Input latency reported by the active microphone track in seconds (0 if unknown). */
+  getInputLatencySec(): number {
+    const settings = this.recorder?.stream.getAudioTracks()[0]?.getSettings() as (MediaTrackSettings & { latency?: number }) | undefined;
+    return typeof settings?.latency === 'number' && Number.isFinite(settings.latency) ? settings.latency : 0;
+  }
+
+  /** Current timeline built for playback/recording, or null when idle. */
+  getTimeline(): SongTimeline | null {
+    return this.timeline;
+  }
+
+  /** Timing metadata for syncing visual countdowns 1:1 with scheduled pre-count clicks. */
+  getCountInInfo(): { songStartCtx: number; beatSec: number; beatsPerMeasure: number; ctxTime: number } | null {
+    if (!this.ctx || !this.timeline || !this.running) return null;
+    return {
+      songStartCtx: this.songStartCtx,
+      beatSec: this.timeline.beatSec,
+      beatsPerMeasure: this.countInBeatsCount,
+      ctxTime: this.ctx.currentTime,
+    };
+  }
+
+  /** Pauses an active test session without finalizing the recording take. */
+  pauseTest() {
+    if (!this.running || !this.ctx) return;
+    const sec = this.getPlayheadSec();
+    this.session++;
+    this.running = false;
+    clearInterval(this.timer);
+    cancelAnimationFrame(this.raf);
+    this.bus.gain.cancelScheduledValues(this.ctx.currentTime);
+    this.bus.gain.setTargetAtTime(0, this.ctx.currentTime, 0.015);
+    for (const id of [...this.takeSources.keys()]) this.stopTake(id);
+    this.recorder?.pause();
+    this.testPaused = true;
+    this.pendingRecorderResume = false;
+    useMixer.setState({
+      pausedSec: sec === null ? this.fromSec : Math.max(this.fromSec, sec),
+      transport: 'stopped',
+    });
+  }
+
+  /** Resumes a paused test session with a short pre-count using the existing click scheduler. */
+  async resumeTest(countInBeats = 2) {
+    if (!this.testPaused) return;
+    const at = useMixer.getState().pausedSec ?? this.fromSec;
+    this.testPaused = false;
+    useMixer.setState({ pausedSec: null });
+    await this.start(0, true, at, 1, countInBeats, true);
+  }
+
   /** Stops and forgets the paused position. */
   halt() {
+    this.testPaused = false;
+    this.pendingRecorderResume = false;
     this.stop();
     useMixer.setState({ pausedSec: null });
+  }
+
+  /** Cancels a test run: stops the transport and throws the take away (mic released, nothing saved). */
+  abortTest() {
+    this.testPaused = false;
+    this.pendingRecorderResume = false;
+    this.discardRecorder();
+    this.stop();
+    useMixer.setState({ pausedSec: null });
+  }
+
+  private discardRecorder() {
+    const rec = this.recorder;
+    if (!rec) return;
+    this.recorder = null;
+    this.recordTrackId = null;
+    useMixer.setState({ recordingTrackId: null, liveStream: null });
+    void rec
+      .stop()
+      .catch(() => undefined)
+      .finally(() => rec.release());
   }
 
   async record(trackId: string, fromMeasure: number) {
     const m = useMixer.getState();
     if (this.running || m.transport !== 'stopped') return;
+    // A paused test still holds its recorder: drop it so the mic is not left open.
+    this.testPaused = false;
+    this.pendingRecorderResume = false;
+    this.discardRecorder();
     useMixer.setState({ transport: 'starting', message: null, pausedSec: null });
     let recorder: OverdubRecorder;
     try {
@@ -423,7 +515,14 @@ class TransportEngine {
     await this.start(fromMeasure, true);
   }
 
-  private async start(fromMeasure: number, recording: boolean, fromSec?: number) {
+  private async start(
+    fromMeasure: number,
+    recording: boolean,
+    fromSec?: number,
+    loopRemaining?: number,
+    countInBeatsOverride?: number,
+    resumeRecorder = false,
+  ) {
     const session = ++this.session;
     useMixer.setState({ transport: 'starting' });
     const ctx = await resumeAudio();
@@ -431,6 +530,7 @@ class TransportEngine {
     const project = useEditor.getState().project;
     const tl = buildTimeline(project);
     this.timeline = tl;
+    const { loopStartBar, loopEndBar, loopRepeatCount } = useMixer.getState();
     // A paused position may lie past the end if the score got shorter meanwhile.
     const resumeAt = fromSec !== undefined && fromSec < tl.totalSec - 0.05 ? fromSec : undefined;
     const mi =
@@ -439,6 +539,15 @@ class TransportEngine {
         : Math.max(0, Math.min(project.measureCount - 1, fromMeasure));
     this.fromSec = resumeAt ?? firstSlotStart(tl, mi);
     this.restSec = this.fromSec;
+    this.loopStartMeasure = loopStartBar !== null ? Math.max(0, Math.min(project.measureCount - 1, loopStartBar - 1)) : 0;
+    if (!recording && loopEndBar !== null) {
+      const endMi = Math.max(0, Math.min(project.measureCount - 1, loopEndBar - 1));
+      const end = lastSlotEnd(tl, endMi);
+      this.loopEndSec = end > this.fromSec + 0.05 ? end : null;
+    } else {
+      this.loopEndSec = null;
+    }
+    this.loopRemaining = recording ? 1 : (loopRemaining ?? loopRepeatCount);
 
     // Decode every existing take up front so switching sources is instant.
     const recs = Object.values(useMixer.getState().recordings);
@@ -448,9 +557,11 @@ class TransportEngine {
     this.bus.gain.cancelScheduledValues(ctx.currentTime);
     this.bus.gain.setValueAtTime(1, ctx.currentTime);
 
-    const countInSec = recording ? tl.beatsPerMeasure * tl.beatSec : 0;
+    const beats = recording ? (countInBeatsOverride ?? tl.beatsPerMeasure) : 0;
+    this.countInBeatsCount = beats;
+    const countInSec = beats * tl.beatSec;
     this.songStartCtx = ctx.currentTime + START_DELAY_SEC + countInSec;
-    this.clicks = buildClicks(tl, this.fromSec, recording);
+    this.clicks = buildClicks(tl, this.fromSec, beats);
     this.clickIndex = 0;
     this.noteIndex.clear();
     for (const t of tl.tracks) {
@@ -462,8 +573,21 @@ class TransportEngine {
     this.scheduleDynamics(tl);
     this.running = true;
     for (const r of recs) this.startTake(r.trackId, r);
-    if (recording && this.recorder) {
+    this.pendingRecorderResume = resumeRecorder;
+    if (recording && this.recorder && !resumeRecorder) {
       this.recordStartCtx = await this.recorder.start(ctx);
+      this.recordStartSongSec = this.fromSec + (this.recordStartCtx - this.songStartCtx);
+    }
+    if (resumeRecorder && this.recorder) {
+      // Resume capture exactly when the singer hears the paused position again, so
+      // the take stays continuous on the song clock (one recording, no gap).
+      const delayMs = Math.max(0, (this.songStartCtx + outputLatency(ctx) - ctx.currentTime) * 1000);
+      clearTimeout(this.resumeTimer);
+      this.resumeTimer = setTimeout(() => {
+        if (session !== this.session || !this.pendingRecorderResume) return;
+        this.pendingRecorderResume = false;
+        this.recorder?.resume();
+      }, delayMs);
     }
     useMixer.setState({ transport: recording ? 'countIn' : 'playing' });
     this.tick();
@@ -480,8 +604,11 @@ class TransportEngine {
     const toCtx = (sec: number) => this.songStartCtx + (sec - this.fromSec);
     const metronome = useMixer.getState().metronome;
 
+    const endLimit = this.loopEndSec;
+
     while (this.clickIndex < this.clicks.length) {
       const c = this.clicks[this.clickIndex];
+      if (endLimit !== null && c.sec >= endLimit - 1e-6) break;
       const at = toCtx(c.sec);
       if (at > horizon) break;
       this.clickIndex++;
@@ -494,6 +621,7 @@ class TransportEngine {
       const schedule = ch?.voice && this.shouldScheduleMidi(t.trackId);
       while (i < t.notes.length) {
         const n = t.notes[i];
+        if (endLimit !== null && n.start >= endLimit - 1e-6) break;
         const at = toCtx(n.start);
         if (at > horizon) break;
         i++;
@@ -510,8 +638,22 @@ class TransportEngine {
     }
 
     const state = useMixer.getState().transport;
-    if (state === 'countIn' && now >= this.songStartCtx) useMixer.setState({ transport: 'recording' });
-    if (now >= toCtx(tl.totalSec) + 0.3) this.stop();
+    if (state === 'countIn' && now >= this.songStartCtx) {
+      useMixer.setState({ transport: 'recording' });
+    }
+    const stopAt = endLimit ?? tl.totalSec;
+    const hasMore = this.loopRemaining === 0 || this.loopRemaining > 1;
+    const tail = hasMore ? 0.02 : endLimit !== null ? 0.05 : 0.3;
+    if (now >= toCtx(stopAt) + tail) {
+      if (hasMore) {
+        const nextRemaining = this.loopRemaining === 0 ? 0 : this.loopRemaining - 1;
+        const nextFrom = this.loopStartMeasure;
+        this.stop();
+        void this.start(nextFrom, false, undefined, nextRemaining);
+      } else {
+        this.stop();
+      }
+    }
   };
 
   private frame = () => {
@@ -581,6 +723,7 @@ class TransportEngine {
     const wasRunning = this.running;
     this.running = false;
     clearInterval(this.timer);
+    clearTimeout(this.resumeTimer);
     cancelAnimationFrame(this.raf);
     if (ctx && wasRunning) {
       this.bus.gain.cancelScheduledValues(ctx.currentTime);
@@ -621,9 +764,9 @@ class TransportEngine {
         videoBlob: take.videoBlob,
         videoMimeType: take.videoMimeType,
         durationSec: 0,
-        startSongSec: this.fromSec + (this.recordStartCtx - this.songStartCtx),
+        startSongSec: this.recordStartSongSec,
         latencyMs: Math.round((outputLatency(ctx) + take.inputLatency) * 1000),
-        offsetMs: 0,
+        offsetMs: -useMixer.getState().liveSyncOffsetMs,
         createdAt: Date.now(),
       };
       const buf = await this.decode(rec);
@@ -758,11 +901,11 @@ class TransportEngine {
 }
 
 /** Count-in (recording only) plus metronome clicks on every time-signature beat. */
-function buildClicks(tl: SongTimeline, from: number, countIn: boolean): Click[] {
+function buildClicks(tl: SongTimeline, from: number, countInBeats: number): Click[] {
   const out: Click[] = [];
-  if (countIn) {
-    for (let b = 0; b < tl.beatsPerMeasure; b++) {
-      out.push({ sec: from - (tl.beatsPerMeasure - b) * tl.beatSec, accent: b === 0, countIn: true });
+  if (countInBeats > 0) {
+    for (let b = 0; b < countInBeats; b++) {
+      out.push({ sec: from - (countInBeats - b) * tl.beatSec, accent: b === 0, countIn: true });
     }
   }
   // Bars in played order, so repeats click too.

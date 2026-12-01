@@ -35,6 +35,8 @@ const VOICED_SLACK = 0.85;
 type Progress = (stage: string, p: number) => void;
 
 const fold = (d: number) => d - 12 * Math.round(d / 12);
+/** Allow octave folding only within ±1 octave (+1.5 semitone slack) to suppress high-harmonic octave errors. */
+const pitchDiff = (sung: number, target: number) => (Math.abs(sung - target) <= 13.5 ? fold(sung - target) : sung - target);
 
 export function scoreTake(
   x: Float32Array,
@@ -67,7 +69,7 @@ export function scoreTake(
       for (let f = f0; f <= f1; f++) {
         const settled = [0, 1, 2].every((k) => {
           const m = midiAt(f + k);
-          return !Number.isNaN(m) && Math.abs(fold(m - n.midi)) < 0.8;
+          return !Number.isNaN(m) && Math.abs(pitchDiff(m, n.midi)) < 0.8;
         });
         if (!settled) continue;
         // Arrived: the pitch just moved onto the note (from silence, or a step of half a semitone or more).
@@ -113,7 +115,7 @@ export function scoreTake(
       const f = at(n.start);
       const sounding = [0, 1, 2, 3].every((k) => {
         const m = midiAt(f + k);
-        return !Number.isNaN(m) && Math.abs(fold(m - n.midi)) < 0.8;
+        return !Number.isNaN(m) && Math.abs(pitchDiff(m, n.midi)) < 0.8;
       });
       if (sounding) onset = n.start;
     }
@@ -138,7 +140,7 @@ export function scoreTake(
       count++;
       const m = midiAt(f);
       if (Number.isNaN(m)) continue;
-      const d = fold(m - n.midi);
+      const d = pitchDiff(m, n.midi);
       devs.push(d);
       const a = Math.abs(d);
       credit += a <= CENTS_FULL ? 1 : a >= CENTS_ZERO ? 0 : 1 - (a - CENTS_FULL) / (CENTS_ZERO - CENTS_FULL);

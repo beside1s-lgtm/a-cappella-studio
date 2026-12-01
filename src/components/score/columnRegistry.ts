@@ -1,5 +1,12 @@
 import type { ColumnHitMap } from './renderColumn';
 
+export interface NoteBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 /**
  * Rendered measure columns, keyed by measure index. Only the visible score view
  * mounts columns, so one map is enough. Read by the playhead every frame without
@@ -9,6 +16,8 @@ export interface ColumnEntry {
   el: HTMLElement;
   marks: ColumnHitMap['marks'];
   scale: number;
+  /** Pre-extracted VexFlow notehead coordinates in unscaled column space. */
+  noteBoxes?: Map<string, NoteBox>;
 }
 
 export const columnRegistry = new Map<number, ColumnEntry>();

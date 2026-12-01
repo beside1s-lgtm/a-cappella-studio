@@ -1,0 +1,202 @@
+/**
+ * Real-time pitch and level detector for live rhythm-game style test feedback.
+ * Prefers an AudioWorklet ring buffer (fixed audio-thread capture without frame
+ * drops) and falls back cleanly to an AnalyserNode when AudioWorklet is
+ * unavailable or blocked.
+ */
+
+export interface LiveReading {
+  /** Signal level in dBFS (approx -100..0). */
+  db: number;
+  /** Detected MIDI pitch (fractional), or NaN when unpitched / quiet. */
+  midi: number;
+}
+
+export interface LivePitchDetector {
+  sample(minHz?: number, maxHz?: number): LiveReading;
+  dispose(): void;
+}
+
+const FRAME_SIZE = 2048;
+
+const WORKLET_CODE = `
+class LiveRingProcessor extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.buf = new Float32Array(${FRAME_SIZE});
+    this.pos = 0;
+    this.hop = 0;
+  }
+  process(inputs) {
+    const ch = inputs[0] && inputs[0][0];
+    if (!ch) return true;
+    for (let i = 0; i < ch.length; i++) {
+      this.buf[this.pos] = ch[i];
+      this.pos = (this.pos + 1) % ${FRAME_SIZE};
+    }
+    this.hop += ch.length;
+    if (this.hop >= 512) {
+      this.hop = 0;
+      const out = new Float32Array(${FRAME_SIZE});
+      const tail = ${FRAME_SIZE} - this.pos;
+      out.set(this.buf.subarray(this.pos), 0);
+      out.set(this.buf.subarray(0, this.pos), tail);
+      this.port.postMessage(out, [out.buffer]);
+    }
+    return true;
+  }
+}
+registerProcessor('live-ring-processor', LiveRingProcessor);
+`;
+
+const registeredContexts = new WeakSet<AudioContext>();
+
+function median3(a: number, b: number, c: number): number {
+  const valid = [a, b, c].filter((v) => !Number.isNaN(v)).sort((x, y) => x - y);
+  if (!valid.length) return NaN;
+  return valid[valid.length >> 1];
+}
+
+/**
+ * YIN single-frame pitch estimator with parabolic interpolation on the CMND
+ * minimum for sub-sample frequency precision (~2 cents).
+ */
+function yinFrame(buf: Float32Array, sr: number, fMin: number, fMax: number): number {
+  const n = buf.length;
+  const half = n >> 1;
+  const minTau = Math.max(2, Math.floor(sr / fMax));
+  const maxTau = Math.min(half - 2, Math.floor(sr / fMin));
+  if (maxTau <= minTau) return NaN;
+
+  const diff = new Float32Array(maxTau + 2);
+  for (let tau = minTau - 1; tau <= maxTau + 1; tau++) {
+    let s = 0;
+    for (let i = 0; i < half; i++) {
+      const d = buf[i] - buf[i + tau];
+      s += d * d;
+    }
+    diff[tau] = s;
+  }
+
+  const cmnd = new Float32Array(maxTau + 2);
+  cmnd[0] = 1;
+  let running = 0;
+  let bestTau = -1;
+  let bestVal = 1;
+  for (let tau = 1; tau <= maxTau + 1; tau++) {
+    running += diff[tau];
+    cmnd[tau] = running > 0 ? (diff[tau] * tau) / running : 1;
+  }
+
+  for (let tau = minTau; tau <= maxTau; tau++) {
+    const val = cmnd[tau];
+    if (val < 0.2) {
+      let t = tau;
+      while (t + 1 <= maxTau && cmnd[t + 1] < cmnd[t]) t++;
+      bestTau = t;
+      bestVal = cmnd[t];
+      break;
+    }
+    if (val < bestVal) {
+      bestVal = val;
+      bestTau = tau;
+    }
+  }
+
+  if (bestTau <= 0 || bestVal > 0.35) return NaN;
+
+  // Parabolic interpolation around bestTau
+  let refinedTau = bestTau;
+  if (bestTau > minTau && bestTau < maxTau) {
+    const s0 = cmnd[bestTau - 1];
+    const s1 = cmnd[bestTau];
+    const s2 = cmnd[bestTau + 1];
+    const denom = 2 * (s0 - 2 * s1 + s2);
+    if (Math.abs(denom) > 1e-9) {
+      const delta = (s0 - s2) / denom;
+      if (Math.abs(delta) < 1) refinedTau = bestTau + delta;
+    }
+  }
+
+  const hz = sr / refinedTau;
+  return 69 + 12 * Math.log2(hz / 440);
+}
+
+export function createLivePitchDetector(ctx: AudioContext, stream: MediaStream): LivePitchDetector {
+  const source = ctx.createMediaStreamSource(stream);
+  const analyser = ctx.createAnalyser();
+  analyser.fftSize = FRAME_SIZE;
+  analyser.smoothingTimeConstant = 0;
+  source.connect(analyser);
+
+  const fallbackBuf = new Float32Array(FRAME_SIZE);
+  let workletBuf: Float32Array | null = null;
+  let workletNode: AudioWorkletNode | null = null;
+  let disposed = false;
+  const sr = ctx.sampleRate;
+  const hist: [number, number, number] = [NaN, NaN, NaN];
+
+  if (typeof AudioWorkletNode !== 'undefined' && ctx.audioWorklet) {
+    const attach = async () => {
+      if (!registeredContexts.has(ctx)) {
+        const blob = new Blob([WORKLET_CODE], { type: 'application/javascript' });
+        const url = URL.createObjectURL(blob);
+        try {
+          await ctx.audioWorklet.addModule(url);
+          registeredContexts.add(ctx);
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+      }
+      if (disposed) return;
+      workletNode = new AudioWorkletNode(ctx, 'live-ring-processor');
+      workletNode.port.onmessage = (e: MessageEvent<Float32Array>) => {
+        workletBuf = e.data;
+      };
+      source.connect(workletNode);
+    };
+    void attach().catch(() => {
+      /* AnalyserNode fallback stays active */
+    });
+  }
+
+  return {
+    sample(minHz = 70, maxHz = 1050): LiveReading {
+      let buf: Float32Array;
+      if (workletBuf) {
+        buf = workletBuf;
+      } else {
+        analyser.getFloatTimeDomainData(fallbackBuf);
+        buf = fallbackBuf;
+      }
+      let sum = 0;
+      for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+      const rms = Math.sqrt(sum / buf.length);
+      const db = rms > 1e-6 ? 20 * Math.log10(rms) : -100;
+      if (db < -46) {
+        hist[0] = hist[1];
+        hist[1] = hist[2];
+        hist[2] = NaN;
+        return { db, midi: NaN };
+      }
+      const raw = yinFrame(buf, sr, minHz, maxHz);
+      hist[0] = hist[1];
+      hist[1] = hist[2];
+      hist[2] = raw;
+      return { db, midi: median3(hist[0], hist[1], hist[2]) };
+    },
+    dispose() {
+      disposed = true;
+      try {
+        source.disconnect();
+        analyser.disconnect();
+        if (workletNode) {
+          workletNode.port.onmessage = null;
+          workletNode.disconnect();
+        }
+      } catch {
+        /* already disconnected */
+      }
+    },
+  };
+}

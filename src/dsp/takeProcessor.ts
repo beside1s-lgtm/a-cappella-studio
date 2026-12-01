@@ -75,7 +75,7 @@ function summarise(rec: VoiceRecording, key: string, notes: ScoredNote[], pitche
     w += d;
     pw += d * (n.pitch ?? 0);
     tw += n.timing;
-    const v = pitched ? 0.75 * (n.pitch ?? 0) + 0.25 * n.timing : n.timing;
+    const v = pitched ? 0.6 * (n.pitch ?? 0) + 0.4 * n.timing : n.timing;
     const b = bars.get(n.measure) ?? { w: 0, v: 0 };
     b.w += d;
     b.v += d * v;
@@ -83,7 +83,7 @@ function summarise(rec: VoiceRecording, key: string, notes: ScoredNote[], pitche
   }
   const pitchPct = pitched ? (w > 0 ? (pw / w) * 100 : 0) : null;
   const timingPct = notes.length ? (tw / notes.length) * 100 : 0;
-  const totalPct = pitchPct === null ? timingPct : 0.75 * pitchPct + 0.25 * timingPct;
+  const totalPct = pitchPct === null ? timingPct : 0.6 * pitchPct + 0.4 * timingPct;
   const measures: Record<number, number> = {};
   for (const [m, b] of bars) if (b.w > 0) measures[m] = b.v / b.w;
   return { recordingId: rec.id, key, pitchPct, timingPct, totalPct, notes, measures };
@@ -129,7 +129,10 @@ async function ensureScore(trackId: string, rec: VoiceRecording) {
     const buf = await engine.decodeTake(rec);
     if (cancelled) return;
     if (!buf) throw new Error(tr('The take could not be decoded'));
-    const handle = runJob({ kind: 'score', pcm: monoOf(buf), sampleRate: buf.sampleRate, notes, pitched }, (stage, v) => {
+    // Grade only notes up to where the take stopped so stopping early scores performance so far.
+    const reached = notes.filter((n) => n.start < buf.duration - 0.05);
+    if (!reached.length) throw new Error(tr('The take was too short to grade'));
+    const handle = runJob({ kind: 'score', pcm: monoOf(buf), sampleRate: buf.sampleRate, notes: reached, pitched }, (stage, v) => {
       if (cancelled) return;
       setScore(trackId, { status: 'running', progress: stage === 'Analysing take' ? v * 0.95 : 0.95, key });
     });

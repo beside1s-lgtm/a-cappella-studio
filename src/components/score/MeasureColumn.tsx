@@ -63,7 +63,14 @@ function MeasureColumnImpl(props: Props) {
       console.error(`Render failed for measure ${measureIndex + 1}`, err);
     }
     setLyricAnchor(lyricEventId ? hitRef.current?.anchors.get(lyricEventId) ?? null : null);
-    if (hitRef.current) columnRegistry.set(measureIndex, { el: hostRef.current, marks: hitRef.current.marks, scale });
+    if (hitRef.current) {
+      columnRegistry.set(measureIndex, {
+        el: hostRef.current,
+        marks: hitRef.current.marks,
+        scale,
+        noteBoxes: hitRef.current.noteBoxes,
+      });
+    }
     // props is compared field-by-field in the memo below; re-run whenever it changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props]);

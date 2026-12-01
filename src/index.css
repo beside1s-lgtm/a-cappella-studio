@@ -146,3 +146,52 @@ body {
 .export-sec-focus {
   box-shadow: 0 0 0 2px rgb(96 165 250 / 0.8);
 }
+
+/* Live test note grading colors on VexFlow SVG notes */
+[data-grade='perfect'] path,
+[data-grade='perfect'] ellipse,
+[data-grade='perfect'] rect {
+  fill: #10b981 !important;
+  stroke: #10b981 !important;
+}
+[data-grade='great'] path,
+[data-grade='great'] ellipse,
+[data-grade='great'] rect {
+  fill: #16a34a !important;
+  stroke: #16a34a !important;
+}
+[data-grade='good'] path,
+[data-grade='good'] ellipse,
+[data-grade='good'] rect {
+  fill: #f59e0b !important;
+  stroke: #f59e0b !important;
+}
+[data-grade='miss'] path,
+[data-grade='miss'] ellipse,
+[data-grade='miss'] rect {
+  fill: #f43f5e !important;
+  stroke: #f43f5e !important;
+}
+
+@keyframes liveGradeFloat {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 4px) scale(0.85);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -6px) scale(1.06);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(-50%, -18px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -26px) scale(0.95);
+  }
+}
+
+.live-grade-toast {
+  animation: liveGradeFloat 750ms ease-out forwards;
+}

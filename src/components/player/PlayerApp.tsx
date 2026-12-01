@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useShallow } from 'zustand/react/shallow';
 import { useEditor } from '../../store/projectStore';
 import { useMixer } from '../../store/mixerStore';
@@ -11,9 +12,9 @@ import { TeamName } from '../team/TeamName';
 import { ScoreView } from '../score/ScoreView';
 import { SamulScoreView } from '../samulnori/SamulScoreView';
 import { COLUMN_TOP_PAD, TRACK_HEIGHT } from '../score/layout';
-import { jumpToCursorBar, Segmented, startPlayback, togglePause } from '../layout/TransportControls';
+import { jumpToCursorBar, startPlayback, togglePause } from '../layout/TransportControls';
 import { FolderIcon, MetronomeIcon, PauseIcon, PlayIcon, StopIcon, WarningIcon } from '../icons';
-import { canFullscreen, enterLandscapeFullscreen, isFullscreen, isStandalone } from '../../mobile/playerMode';
+import { canFullscreen, enterLandscapeFullscreen, isStandalone } from '../../mobile/playerMode';
 import { PartTest, useLocalTests } from '../member/PartTest';
 
 
@@ -39,41 +40,115 @@ export function useMedia(query: string): boolean {
   return hit;
 }
 
-function useFullscreen(): boolean {
-  const [fs, setFs] = useState(isFullscreen);
-  useEffect(() => {
-    const on = () => setFs(isFullscreen());
-    document.addEventListener('fullscreenchange', on);
-    document.addEventListener('webkitfullscreenchange', on);
-    return () => {
-      document.removeEventListener('fullscreenchange', on);
-      document.removeEventListener('webkitfullscreenchange', on);
-    };
-  }, []);
-  return fs;
-}
+function TempoControl({ tempo }: { tempo: number }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(String(tempo));
+  const [pos, setPos] = useState<{ top: number; right: number }>({ top: 52, right: 8 });
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
-function FullscreenIcon({ exit }: { exit?: boolean }) {
+  useEffect(() => {
+    if (!open) setDraft(String(tempo));
+  }, [tempo, open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const id = requestAnimationFrame(() => {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    });
+    return () => cancelAnimationFrame(id);
+  }, [open]);
+
+  const toggle = () => {
+    if (open) {
+      setOpen(false);
+      return;
+    }
+    const r = btnRef.current?.getBoundingClientRect();
+    if (r) {
+      setPos({
+        top: r.bottom + 6,
+        right: Math.max(8, window.innerWidth - r.right),
+      });
+    }
+    setDraft(String(tempo));
+    setOpen(true);
+  };
+
+  const commit = () => {
+    const n = Number(draft);
+    if (Number.isFinite(n) && n > 0) useEditor.getState().setTempo(Math.round(n));
+    else setDraft(String(tempo));
+    setOpen(false);
+  };
+
   return (
-    <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
-      {exit ? (
-        <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
-      ) : (
-        <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
-      )}
-    </svg>
+    <>
+      <button
+        ref={btnRef}
+        type="button"
+        onMouseDown={keep}
+        onClick={toggle}
+        aria-expanded={open}
+        aria-label={t('Tempo in BPM')}
+        title={t('Tempo')}
+        className={`flex h-9 shrink-0 items-center rounded-md border px-1.5 text-xs tabular-nums transition-colors ${
+          open ? 'border-blue-500 bg-slate-800 text-white' : 'border-transparent text-slate-300 hover:border-slate-700 active:bg-slate-800'
+        }`}
+      >
+        ♩={tempo}
+      </button>
+      {open &&
+        createPortal(
+          <>
+            <div className="fixed inset-0 z-40" onClick={commit} aria-hidden="true" />
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                commit();
+              }}
+              style={{ top: pos.top, right: pos.right }}
+              className="fixed z-50 flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 p-2 shadow-xl"
+            >
+              <span className="text-xs font-medium text-slate-400">♩=</span>
+              <input
+                ref={inputRef}
+                type="text"
+                inputMode="numeric"
+                maxLength={3}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value.replace(/[^0-9]/g, ''))}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    setDraft(String(tempo));
+                    setOpen(false);
+                  }
+                }}
+                aria-label={t('Tempo in BPM')}
+                className="h-9 w-16 rounded-md border border-slate-600 bg-slate-950 px-2 text-center text-sm font-semibold text-white outline-none focus:border-blue-500"
+              />
+              <button
+                type="submit"
+                className="h-9 rounded-md bg-blue-600 px-2.5 text-xs font-semibold text-white active:bg-blue-700"
+              >
+                {t('OK')}
+              </button>
+            </form>
+          </>,
+          document.body,
+        )}
+    </>
   );
 }
 
 function PlayerBar() {
   const t = useT();
-  const { title, tracks, activeTrackId, startBar, tempo, bars } = useEditor(
+  const { title, tempo, bars } = useEditor(
     useShallow((s) => ({
       title: s.project.title,
       bars: s.project.measureCount,
-      tracks: s.project.tracks,
-      activeTrackId: s.activeTrackId,
-      startBar: s.cursor.measureIndex + 1,
       tempo: s.project.tempo,
     })),
   );
@@ -81,17 +156,16 @@ function PlayerBar() {
     useShallow((s) => ({ transport: s.transport, mode: s.mode, metronome: s.metronome, paused: s.pausedSec !== null })),
   );
   const m = useMixer.getState();
-  const fs = useFullscreen();
   const stopped = transport === 'stopped';
 
   return (
     <header
-      className="flex h-12 shrink-0 items-center gap-1.5 overflow-x-auto whitespace-nowrap border-b border-slate-800 bg-[#0F172A] px-2"
+      className="flex h-12 shrink-0 items-center gap-1 overflow-x-auto whitespace-nowrap border-b border-slate-800 bg-[#0F172A] px-2"
       style={{ paddingLeft: 'max(0.5rem, env(safe-area-inset-left))', paddingRight: 'max(0.5rem, env(safe-area-inset-right))' }}
     >
       <img src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="SSS" className="h-7 w-7 shrink-0 rounded-md" draggable={false} />
-      <TeamName className="max-w-[7rem]" />
-      <span className="hidden min-w-0 max-w-[9rem] shrink truncate text-sm font-medium text-slate-100 min-[820px]:block" title={title}>
+      <TeamName className="max-w-[9rem]" />
+      <span className="min-w-0 max-w-[9rem] shrink truncate text-sm font-medium text-slate-100" title={title}>
         {title}
       </span>
       <button type="button" onMouseDown={keep} onClick={openProjectFile} className={btn} aria-label={t('Open')} title={t('Open')}>
@@ -130,21 +204,27 @@ function PlayerBar() {
       >
         <StopIcon size={16} />
       </button>
-      <StartBar bar={startBar} bars={bars} />
+      <PlayerTest />
+      <StartBar bar={1} bars={bars} />
       <div className="mx-0.5 h-6 w-px shrink-0 bg-slate-700" />
-      <Segmented label={t('Playback mode')} value={mode} options={MODES} onChange={(v) => m.setMode(v)} />
-      <select
-        value={activeTrackId}
-        onChange={(e) => useEditor.getState().setActiveTrack(e.target.value)}
-        aria-label={t('Voice')}
-        className="h-9 max-w-[7.5rem] shrink-0 rounded-md border border-slate-700 bg-slate-900 px-1.5 text-sm text-slate-100"
-      >
-        {tracks.map((tr) => (
-          <option key={tr.id} value={tr.id}>
-            {tr.name}
-          </option>
-        ))}
-      </select>
+      <div className="relative flex h-9 shrink-0 items-center gap-0.5 rounded-md border border-slate-700 bg-slate-900 px-2 text-xs font-medium text-slate-100">
+        <span className="pointer-events-none select-none">{t(MODES.find((o) => o.id === mode)?.label ?? 'All')}</span>
+        <span className="pointer-events-none select-none text-[10px] text-slate-400" aria-hidden="true">
+          ▾
+        </span>
+        <select
+          value={mode}
+          onChange={(e) => m.setMode(e.target.value as PlaybackMode)}
+          aria-label={t('Playback mode')}
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+        >
+          {MODES.map((o) => (
+            <option key={o.id} value={o.id}>
+              {t(o.label)}
+            </option>
+          ))}
+        </select>
+      </div>
       <button
         type="button"
         onMouseDown={keep}
@@ -155,19 +235,7 @@ function PlayerBar() {
       >
         <MetronomeIcon size={16} />
       </button>
-      <span className="shrink-0 px-0.5 text-xs text-slate-400">♩={tempo}</span>
-      <PlayerTest />
-      {canFullscreen() && (
-        <button
-          type="button"
-          onMouseDown={keep}
-          onClick={() => (fs ? void document.exitFullscreen?.() : void enterLandscapeFullscreen())}
-          className={`${btn} ml-auto ${fs ? 'text-slate-400' : 'border-blue-500 text-blue-300'}`}
-          aria-label={fs ? t('Exit full screen') : t('Full screen')}
-        >
-          <FullscreenIcon exit={fs} />
-        </button>
-      )}
+      <TempoControl tempo={tempo} />
     </header>
   );
 }
@@ -181,39 +249,182 @@ function PlayerTest() {
   const [records, add] = useLocalTests(projectId);
   const onTrack = useCallback((id: string) => useEditor.getState().setActiveTrack(id), []);
   if (!parts.length) return null;
-  return <PartTest parts={parts} track={activeTrackId} onTrack={onTrack} records={records} onResult={add} buttonClass="h-9 px-2.5 text-sm" />;
+  return <PartTest parts={parts} track={activeTrackId} onTrack={onTrack} records={records} onResult={add} compact buttonClass="h-9 w-9" />;
 }
 
-/** Bar playback starts from: tap a bar in the score, or step here. */
-export function StartBar({ bar, bars }: { bar: number; bars: number }) {
+/** Section & loop range selector ("구간"): start bar, end bar, and repeat count. */
+export function StartBar({ bar: _bar, bars }: { bar: number; bars?: number }) {
   const t = useT();
-  const go = (n: number) => {
-    const s = useEditor.getState();
-    s.setCursor(s.activeTrackId, Math.max(0, Math.min(bars - 1, n - 1)), 0);
-    jumpToCursorBar();
+  const totalBars = useEditor((s) => bars ?? s.project.measureCount);
+  const { loopStartBar, loopEndBar, loopRepeatCount } = useMixer(
+    useShallow((s) => ({
+      loopStartBar: s.loopStartBar,
+      loopEndBar: s.loopEndBar,
+      loopRepeatCount: s.loopRepeatCount,
+    })),
+  );
+  const [open, setOpen] = useState(false);
+  const [startDraft, setStartDraft] = useState('');
+  const [endDraft, setEndDraft] = useState('');
+  const [repeatDraft, setRepeatDraft] = useState(1);
+  const [pos, setPos] = useState<{ top: number; left: number }>({ top: 52, left: 8 });
+  const btnRef = useRef<HTMLButtonElement>(null);
+
+  const active = loopStartBar !== null || loopEndBar !== null || loopRepeatCount !== 1;
+
+  const toggle = () => {
+    if (open) {
+      setOpen(false);
+      return;
+    }
+    const r = btnRef.current?.getBoundingClientRect();
+    if (r) {
+      setPos({
+        top: r.bottom + 6,
+        left: Math.max(8, Math.min(window.innerWidth - 268, r.left)),
+      });
+    }
+    setStartDraft(loopStartBar !== null ? String(loopStartBar) : '');
+    setEndDraft(loopEndBar !== null ? String(loopEndBar) : '');
+    setRepeatDraft(loopRepeatCount);
+    setOpen(true);
   };
-  const step = 'flex h-9 w-6 shrink-0 items-center justify-center text-base text-slate-300 active:bg-slate-700 disabled:opacity-30';
+
+  const applyRange = (sVal: number | null, eVal: number | null, rep: number) => {
+    let start = sVal !== null ? Math.max(1, Math.min(totalBars, sVal)) : null;
+    let end = eVal !== null ? Math.max(1, Math.min(totalBars, eVal)) : null;
+    if (start !== null && end !== null && start > end) end = start;
+    useMixer.getState().setLoopRange(start, end, rep);
+    const ed = useEditor.getState();
+    ed.setCursor(ed.activeTrackId, (start ?? 1) - 1, 0);
+    jumpToCursorBar();
+    setOpen(false);
+  };
+
+  const commit = () => {
+    const sNum = startDraft.trim() ? Number(startDraft) : null;
+    const eNum = endDraft.trim() ? Number(endDraft) : null;
+    applyRange(
+      sNum !== null && Number.isFinite(sNum) ? Math.round(sNum) : null,
+      eNum !== null && Number.isFinite(eNum) ? Math.round(eNum) : null,
+      repeatDraft,
+    );
+  };
+
+  const summary = `${loopStartBar ?? 1}~${loopEndBar ?? totalBars} (${loopRepeatCount === 0 ? '∞' : `${loopRepeatCount}`})`;
+
   return (
-    <div
-      className="flex h-9 shrink-0 items-center overflow-hidden rounded-md border border-slate-700 bg-slate-900"
-      title={t('Tap a bar to start playing there')}
-    >
-      <button type="button" onMouseDown={keep} onClick={() => go(bar - 1)} disabled={bar <= 1} className={step} aria-label={t('Previous bar')}>
-        {'\u2039'}
-      </button>
+    <>
       <button
+        ref={btnRef}
         type="button"
         onMouseDown={keep}
-        onClick={() => go(1)}
-        className="h-9 shrink-0 px-1 text-xs text-slate-200 active:bg-slate-700"
-        title={t('Back to bar 1')}
+        onClick={toggle}
+        aria-expanded={open}
+        aria-label={t('Loop section')}
+        title={`${t('Loop section')}: ${summary}`}
+        className={`flex h-9 shrink-0 items-center gap-0.5 rounded-md border px-2 text-xs font-medium transition-colors ${
+          active || open
+            ? 'border-blue-500 bg-slate-800 text-blue-300'
+            : 'border-slate-700 bg-slate-900 text-slate-200 active:bg-slate-700'
+        }`}
       >
-        {t('From bar {n}', { n: bar })}
+        <span>{t('Section')}</span>
+        <span className="text-[10px] text-slate-400" aria-hidden="true">
+          ▾
+        </span>
       </button>
-      <button type="button" onMouseDown={keep} onClick={() => go(bar + 1)} disabled={bar >= bars} className={step} aria-label={t('Next bar')}>
-        {'\u203A'}
-      </button>
-    </div>
+      {open &&
+        createPortal(
+          <>
+            <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} aria-hidden="true" />
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                commit();
+              }}
+              style={{ top: pos.top, left: pos.left }}
+              className="fixed z-50 w-64 space-y-2.5 rounded-lg border border-slate-700 bg-slate-900 p-3 text-xs text-slate-200 shadow-xl"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={3}
+                  value={startDraft}
+                  onChange={(e) => setStartDraft(e.target.value.replace(/[^0-9]/g, ''))}
+                  placeholder={t('Start')}
+                  aria-label={t('Start')}
+                  className="h-9 min-w-0 flex-1 rounded-md border border-slate-600 bg-slate-950 px-2 text-center text-sm text-white outline-none placeholder:text-slate-500 focus:border-blue-500"
+                />
+                <span className="text-slate-400">~</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={3}
+                  value={endDraft}
+                  onChange={(e) => setEndDraft(e.target.value.replace(/[^0-9]/g, ''))}
+                  placeholder={t('End')}
+                  aria-label={t('End')}
+                  className="h-9 min-w-0 flex-1 rounded-md border border-slate-600 bg-slate-950 px-2 text-center text-sm text-white outline-none placeholder:text-slate-500 focus:border-blue-500"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] text-slate-400">
+                  <span>{t('Repeat')}</span>
+                  <span className="font-mono text-slate-300">{repeatDraft === 0 ? '∞' : `${repeatDraft}`}</span>
+                </div>
+                <div className="flex items-center gap-1">
+                  {[1, 2, 3, 5, 0].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setRepeatDraft(n)}
+                      className={`h-8 flex-1 rounded-md border text-xs font-medium ${
+                        repeatDraft === n
+                          ? 'border-blue-500 bg-blue-600/30 text-white'
+                          : 'border-slate-700 bg-slate-950 text-slate-300 active:bg-slate-800'
+                      }`}
+                    >
+                      {n === 0 ? '∞' : `${n}`}
+                    </button>
+                  ))}
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={2}
+                    value={repeatDraft === 0 ? '' : String(repeatDraft)}
+                    onChange={(e) => {
+                      const raw = e.target.value.replace(/[^0-9]/g, '');
+                      if (!raw) setRepeatDraft(1);
+                      else setRepeatDraft(Math.max(1, Math.min(99, Number(raw))));
+                    }}
+                    placeholder="N"
+                    aria-label={t('Repeat')}
+                    className="h-8 w-10 rounded-md border border-slate-600 bg-slate-950 px-1 text-center text-xs text-white outline-none focus:border-blue-500"
+                  />
+                </div>
+              </div>
+              <div className="flex gap-1.5 pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => applyRange(null, null, 1)}
+                  className="h-9 flex-1 rounded-md border border-slate-700 text-xs font-medium text-slate-300 active:bg-slate-800"
+                >
+                  {t('Reset')}
+                </button>
+                <button
+                  type="submit"
+                  className="h-9 flex-1 rounded-md bg-blue-600 text-xs font-semibold text-white active:bg-blue-700"
+                >
+                  {t('Apply')}
+                </button>
+              </div>
+            </form>
+          </>,
+          document.body,
+        )}
+    </>
   );
 }
 

@@ -110,6 +110,7 @@ export interface HitTrack {
 export interface ColumnHitMap {
   tracks: HitTrack[];
   anchors: Map<string, { x: number; y: number }>;
+  noteBoxes: Map<string, { x: number; y: number; w: number; h: number }>;
   /** Tick -> x (unscaled) for every event onset plus bar start/end; used by the playhead. */
   marks: { tick: number; x: number }[];
 }
@@ -446,7 +447,7 @@ export function renderColumn(el: HTMLDivElement, opts: ColumnRenderOptions): Col
     p.beams.forEach((b) => b.setContext(ctx).draw());
   });
 
-  const hit: ColumnHitMap = { tracks: [], anchors: new Map(), marks: [] };
+  const hit: ColumnHitMap = { tracks: [], anchors: new Map(), noteBoxes: new Map(), marks: [] };
 
   // Onset positions are vertically aligned across voices, so one tick map serves all.
   const tickX = new Map<number, number>([[0, noteStart]]);
@@ -542,7 +543,17 @@ export function renderColumn(el: HTMLDivElement, opts: ColumnRenderOptions): Col
     ctx.setFont(LYRIC_FONT, LYRIC_SIZE, 'normal');
     events.forEach((e, ei) => {
       const n = notes[ei];
+      const svgEl = n.getSVGElement?.();
+      if (svgEl) svgEl.setAttribute('data-note-id', e.id);
       const cx = (n.getNoteHeadBeginX() + n.getNoteHeadEndX()) / 2;
+      const bb = n.getBoundingBox?.();
+      const ny = n.getYs?.()?.[0] ?? (trackTop + STAVE_OFFSET + 20);
+      hit.noteBoxes.set(e.id, {
+        x: cx,
+        y: ny,
+        w: bb ? bb.getW() : 12,
+        h: bb ? bb.getH() : 12,
+      });
       centers.push(cx);
       hit.anchors.set(e.id, { x: cx, y: lyricY });
       if (e.lyric) {

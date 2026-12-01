@@ -1,5 +1,6 @@
 import { useShallow } from 'zustand/react/shallow';
 import { mixOf, useMixer } from '../../store/mixerStore';
+import { useEditor } from '../../store/projectStore';
 import { useT } from '../../i18n';
 
 /** Width the S / M pair takes beside a part name on the phone screen. */
@@ -68,12 +69,20 @@ export function PlayerPartLabel({
   const silenced = usePartSilenced(trackId, trackIds);
   return (
     <span className={`flex w-full min-w-0 items-center justify-end gap-1 ${className}`}>
-      <span
-        className={`min-w-0 truncate text-right ${active ? 'text-blue-600' : silenced ? 'text-slate-300' : 'text-slate-600'}`}
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          useEditor.getState().setActiveTrack(trackId);
+        }}
+        aria-pressed={active}
+        className={`min-w-0 flex-1 truncate text-right transition-colors active:opacity-70 ${
+          active ? 'font-bold text-blue-600' : silenced ? 'text-slate-300' : 'text-slate-600 hover:text-slate-900'
+        }`}
         title={name}
       >
         {name}
-      </span>
+      </button>
       <PartMixButtons trackId={trackId} name={name} />
     </span>
   );

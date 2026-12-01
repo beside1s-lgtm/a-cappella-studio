@@ -27,6 +27,11 @@ interface MixerState {
   otherTakes: Record<string, VoiceRecording[]>;
   mode: PlaybackMode;
   metronome: boolean;
+  loopStartBar: number | null;
+  loopEndBar: number | null;
+  loopRepeatCount: number;
+  /** Extra microphone/Bluetooth latency compensation in ms (0..300) for live & take grading. */
+  liveSyncOffsetMs: number;
   recordKind: RecordingKind;
   transport: TransportState;
   /** Song position (s) where playback was paused; null when not paused. */
@@ -45,6 +50,9 @@ interface MixerState {
   setSource: (trackId: string, source: AudioSourceMode) => void;
   setMode: (mode: PlaybackMode) => void;
   toggleMetronome: () => void;
+  setLoopRange: (startBar: number | null, endBar: number | null, repeatCount: number) => void;
+  setLiveSyncOffsetMs: (ms: number, deviceKey?: string) => void;
+  applyDeviceSyncOffset: (deviceKey: string) => void;
   setRecordKind: (kind: RecordingKind) => void;
   setOffset: (trackId: string, offsetMs: number) => void;
   /**
@@ -82,6 +90,17 @@ export const useMixer = create<MixerState>()((set, get) => {
     otherTakes: {},
     mode: 'all',
     metronome: false,
+    loopStartBar: null,
+    loopEndBar: null,
+    loopRepeatCount: 1,
+    liveSyncOffsetMs: (() => {
+      try {
+        const v = Number(localStorage.getItem('sss.liveSyncOffsetMs'));
+        return Number.isFinite(v) ? Math.max(-200, Math.min(500, Math.round(v))) : 0;
+      } catch {
+        return 0;
+      }
+    })(),
     recordKind: 'audio',
     transport: 'stopped',
     pausedSec: null,
@@ -101,6 +120,39 @@ export const useMixer = create<MixerState>()((set, get) => {
     },
     setMode: (mode) => set({ mode }),
     toggleMetronome: () => set((s) => ({ metronome: !s.metronome })),
+    setLoopRange: (loopStartBar, loopEndBar, loopRepeatCount) =>
+      set({
+        loopStartBar,
+        loopEndBar,
+        loopRepeatCount: loopRepeatCount === 0 ? 0 : Math.max(1, Math.min(99, Math.round(loopRepeatCount))),
+      }),
+    setLiveSyncOffsetMs: (ms, deviceKey) => {
+      const clamped = Math.max(-200, Math.min(500, Math.round(ms)));
+      try {
+        localStorage.setItem('sss.liveSyncOffsetMs', String(clamped));
+        if (deviceKey) {
+          const map = JSON.parse(localStorage.getItem('sss.liveSyncByDevice.v1') ?? '{}') as Record<string, number>;
+          map[deviceKey] = clamped;
+          localStorage.setItem('sss.liveSyncByDevice.v1', JSON.stringify(map));
+        }
+      } catch {
+        /* ignore */
+      }
+      set({ liveSyncOffsetMs: clamped });
+    },
+    applyDeviceSyncOffset: (deviceKey) => {
+      try {
+        const map = JSON.parse(localStorage.getItem('sss.liveSyncByDevice.v1') ?? '{}') as Record<string, number>;
+        const saved = map[deviceKey];
+        if (typeof saved === 'number' && Number.isFinite(saved)) {
+          const clamped = Math.max(-200, Math.min(500, Math.round(saved)));
+          localStorage.setItem('sss.liveSyncOffsetMs', String(clamped));
+          set({ liveSyncOffsetMs: clamped });
+        }
+      } catch {
+        /* ignore */
+      }
+    },
     setRecordKind: (recordKind) => set({ recordKind }),
 
     setOffset: (trackId, offsetMs) => {

@@ -19,6 +19,8 @@ export interface TimedNote {
   midi: number;
   /** Loudness 0..1 (samulnori strokes); absent = the voice's default. */
   vel?: number;
+  /** Score event ids (multiple when tied) for live test feedback. */
+  eventIds?: string[];
 }
 
 export interface TrackTimeline {
@@ -99,8 +101,9 @@ export function buildTimeline(project: ScoreProject): SongTimeline {
           if (pendingTie && pendingTie.midi === midi) {
             // Tied continuation: extend the sounding note instead of re-attacking.
             pendingTie.dur = (tick + ticks) * secPerTick - pendingTie.start;
+            pendingTie.eventIds?.push(e.id);
           } else {
-            pendingTie = { start: tick * secPerTick, dur: ticks * secPerTick, midi };
+            pendingTie = { start: tick * secPerTick, dur: ticks * secPerTick, midi, eventIds: [e.id] };
             notes.push(pendingTie);
           }
           if (!e.tieToNext) pendingTie = null;
@@ -139,6 +142,17 @@ export function firstSlotStart(tl: SongTimeline, measure: number): number {
   // Skipped bar (e.g. an ending that is never taken): start at the next bar that is played.
   const later = tl.slots.find((s) => s.measure > measure);
   return later ? later.start : tl.totalSec;
+}
+
+/** Played time (s) where a bar finishes playing (its last played occurrence, or totalSec if none). */
+export function lastSlotEnd(tl: SongTimeline, measure: number): number {
+  for (let i = tl.slots.length - 1; i >= 0; i--) {
+    if (tl.slots[i].measure === measure) return tl.slots[i].end;
+  }
+  for (let i = tl.slots.length - 1; i >= 0; i--) {
+    if (tl.slots[i].measure < measure) return tl.slots[i].end;
+  }
+  return tl.totalSec;
 }
 
 /** Lead of a grace stroke before its main stroke. */
