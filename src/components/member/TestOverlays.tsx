@@ -173,7 +173,11 @@ export function MicCheckOverlay({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-3 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-[clamp(0.25rem,2dvh,0.75rem)] backdrop-blur-md"
+      style={{
+        paddingTop: 'max(clamp(0.25rem, 2dvh, 0.75rem), env(safe-area-inset-top))',
+        paddingBottom: 'max(clamp(0.25rem, 2dvh, 0.75rem), env(safe-area-inset-bottom))',
+      }}
     >
       <motion.div
         initial={{ scale: 0.94, opacity: 0 }}
@@ -181,12 +185,12 @@ export function MicCheckOverlay({
         exit={{ scale: 0.96, opacity: 0 }}
         transition={{ type: 'spring', stiffness: 280, damping: 24 }}
         style={{ willChange: 'transform, opacity' }}
-        className="flex max-h-[92vh] w-full max-w-2xl flex-col gap-3 overflow-auto rounded-2xl border border-cyan-500/30 bg-slate-900/95 p-4 text-slate-100 shadow-2xl"
+        className="flex max-h-full w-full max-w-2xl flex-col gap-[clamp(0.3rem,2.2dvh,0.75rem)] overflow-auto rounded-2xl border border-cyan-500/30 bg-slate-900/95 p-[clamp(0.5rem,3dvh,1rem)] text-slate-100 shadow-2xl"
       >
-        <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
+        <div className="flex items-center justify-between border-b border-slate-800 pb-[clamp(0.25rem,1.6dvh,0.625rem)]">
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-widest text-cyan-400">{t('Mic check')}</div>
-            <h2 className="text-base font-bold text-white">{t('Choose the part to test')}</h2>
+            <div className="text-[11px] font-bold uppercase leading-tight tracking-widest text-cyan-400">{t('Mic check')}</div>
+            <h2 className="text-[clamp(0.875rem,3.6dvh,1rem)] font-bold leading-snug text-white">{t('Choose the part to test')}</h2>
           </div>
           <div className="flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-950/80 px-2.5 py-1">
             <span className={`h-2 w-2 rounded-full ${micReady ? 'bg-emerald-400 shadow-[0_0_8px_#10B981]' : 'bg-amber-400'}`} />
@@ -197,8 +201,8 @@ export function MicCheckOverlay({
         </div>
 
         {/* Segmented Neon RMS Level Visualizer */}
-        <div className="rounded-xl border border-slate-800 bg-slate-950/80 p-2.5">
-          <div className="mb-1.5 flex items-center justify-between text-[11px] text-slate-400">
+        <div className="rounded-xl border border-slate-800 bg-slate-950/80 px-2.5 py-[clamp(0.3rem,1.6dvh,0.625rem)]">
+          <div className="mb-[clamp(0.2rem,1dvh,0.375rem)] flex items-center justify-between text-[11px] text-slate-400">
             <span>{t('Input level')}</span>
             <span className={micError ? 'text-rose-300' : undefined}>
               {micError ? micError : micReady ? t('Sing or play a note to test the mic') : t('Requesting permission…')}
@@ -211,14 +215,14 @@ export function MicCheckOverlay({
               return (
                 <div
                   key={i}
-                  className={`h-3 rounded-sm transition-colors duration-75 ${active ? color : 'bg-slate-800'}`}
+                  className={`h-[clamp(0.4rem,2dvh,0.75rem)] rounded-sm transition-colors duration-75 ${active ? color : 'bg-slate-800'}`}
                 />
               );
             })}
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div className={`grid grid-cols-2 gap-[clamp(0.3rem,1.6dvh,0.5rem)] ${parts.length > 6 ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}>
           {parts.map((p) => {
             const rec = records?.[p.trackId];
             return (
@@ -226,14 +230,14 @@ export function MicCheckOverlay({
                 key={p.trackId}
                 type="button"
                 onClick={() => onTrack(p.trackId)}
-                className={`min-h-[3rem] rounded-xl border px-3 py-2 text-left text-sm transition-colors ${
+                className={`min-h-[clamp(2.25rem,10dvh,3rem)] rounded-xl border px-3 py-[clamp(0.2rem,1.4dvh,0.5rem)] text-left text-sm leading-tight transition-colors ${
                   track === p.trackId
                     ? 'border-cyan-400 bg-cyan-500/15 text-white'
                     : 'border-slate-700 bg-slate-800/60 text-slate-200 active:bg-slate-700'
                 }`}
               >
                 <div className="truncate font-semibold">{p.name}</div>
-                <div className="mt-0.5 truncate text-[11px] text-slate-400">
+                <div className="mt-px truncate text-[11px] text-slate-400">
                   {p.trackId === mine && <span className="mr-1 text-cyan-300">{t('My part')}</span>}
                   {rec ? t('Best {best}, {n} tests', { best: rec.best, n: rec.n }) : t('No test yet')}
                 </div>
@@ -243,7 +247,7 @@ export function MicCheckOverlay({
         </div>
 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex-1 rounded-xl border border-slate-800 bg-slate-950/60 px-3 py-2">
+          <div className="flex-1 rounded-xl border border-slate-800 bg-slate-950/60 px-3 py-[clamp(0.3rem,1.6dvh,0.5rem)]">
             <div className="flex items-center justify-between gap-2 text-[11px] text-slate-300">
               <span>{t('Mic sync offset')}</span>
               <div className="flex items-center gap-1.5">
@@ -265,7 +269,7 @@ export function MicCheckOverlay({
               value={liveSyncOffsetMs}
               onChange={(e) => useMixer.getState().setLiveSyncOffsetMs(Number(e.target.value), deviceKey)}
               aria-label={t('Mic sync offset')}
-              className="mt-1.5 h-1.5 w-full accent-cyan-400"
+              className="mt-[clamp(0.2rem,1dvh,0.375rem)] h-1.5 w-full accent-cyan-400"
             />
             {calState.msg && (
               <p className={`mt-1 text-[10px] ${calState.status === 'error' ? 'text-rose-300' : 'text-emerald-300'}`}>
@@ -278,7 +282,7 @@ export function MicCheckOverlay({
             <button
               type="button"
               onClick={onCancel}
-              className="h-12 rounded-xl border border-slate-700 px-4 text-sm font-medium text-slate-300 active:bg-slate-800"
+              className="h-[clamp(2.5rem,11dvh,3rem)] rounded-xl border border-slate-700 px-4 text-sm font-medium text-slate-300 active:bg-slate-800"
             >
               {t('Cancel')}
             </button>
@@ -286,7 +290,7 @@ export function MicCheckOverlay({
               type="button"
               disabled={!micReady}
               onClick={() => onStartCountdown()}
-              className="h-12 rounded-xl bg-cyan-500 px-5 text-sm font-bold text-slate-950 shadow-[0_0_20px_rgba(6,182,212,0.4)] transition hover:bg-cyan-400 disabled:bg-slate-700 disabled:text-slate-400 disabled:shadow-none"
+              className="h-[clamp(2.5rem,11dvh,3rem)] rounded-xl bg-cyan-500 px-5 text-sm font-bold text-slate-950 shadow-[0_0_20px_rgba(6,182,212,0.4)] transition hover:bg-cyan-400 disabled:bg-slate-700 disabled:text-slate-400 disabled:shadow-none"
             >
               {t('Start countdown')}
             </button>

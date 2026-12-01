@@ -48,11 +48,12 @@ const missing = new Set<string>();
 
 export function translate(lang: Lang, key: string, params?: TParams): string {
   let s = key;
-  // Text that is already Korean (or any non-ASCII text, e.g. a voice name) passes through.
-  if (lang === 'ko' && !/[^\x00-\x7f]/.test(key)) {
+  // Text that is already Korean (or any non-ASCII text, e.g. a voice name) passes through,
+  // but a known key wins even when it holds non-ASCII punctuation such as '…'.
+  if (lang === 'ko') {
     const hit = ko[key];
     if (hit !== undefined) s = hit;
-    else if (import.meta.env.DEV && !missing.has(key)) {
+    else if (import.meta.env.DEV && !/[^\x00-\x7f]/.test(key) && !missing.has(key)) {
       missing.add(key);
       console.warn('[i18n] missing ko:', key);
     }
