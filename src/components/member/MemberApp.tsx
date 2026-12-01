@@ -83,7 +83,16 @@ export function MemberApp() {
       <main className="min-h-0 flex-1 overflow-y-auto px-4 py-4" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
         <div className="mx-auto max-w-2xl space-y-3">
           <h1 className="text-xs font-semibold uppercase tracking-wider text-slate-400">{t('My practice songs')}</h1>
-          {failure && busy === null && (
+          {failure && busy === null && failure.code === 'no_team' && (
+            <div className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-950/20 p-3" role="alert">
+              <p className="text-sm text-amber-100">{t('This team was deleted by the team leader.')}</p>
+              <p className="text-xs text-slate-300">{t('Leave it here, then join a new team with the invite link from your leader.')}</p>
+              <button type="button" className="h-9 rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white" onClick={signOut}>
+                {t('Leave the team')}
+              </button>
+            </div>
+          )}
+          {failure && busy === null && failure.code !== 'no_team' && (
             <div className="space-y-2">
               <TeamAlert failure={failure} onRetry={failure.code === 'network' ? () => void useTeam.getState().loadMe() : undefined} />
               {failure.code === 'auth' && (

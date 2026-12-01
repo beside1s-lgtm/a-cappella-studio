@@ -667,6 +667,77 @@ function SettingsTab({ roster }: { roster: Roster | null }) {
           </button>
         )}
       </div>
+
+      <DeleteTeam teamName={leader.teamName} roster={roster} />
     </div>
+  );
+}
+
+/**
+ * Deleting the team for good: what goes, the leader's name and key again, and
+ * the team name typed out, so it cannot happen by a stray click.
+ */
+function DeleteTeam({ teamName, roster }: { teamName: string; roster: Roster | null }) {
+  const t = useT();
+  const busy = useTeam((s) => s.busy);
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState('');
+  const [pin, setPin] = useState('');
+  const [typed, setTyped] = useState('');
+  const ready = name.trim() !== '' && pin.length === 4 && typed.trim() === teamName.trim();
+  if (!open) {
+    return (
+      <div className="border-t border-slate-800 pt-3">
+        <button type="button" className="h-7 rounded border border-red-500/50 px-2.5 text-xs text-red-300 hover:bg-red-950/40" onClick={() => setOpen(true)}>
+          {t('Delete this team')}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <form
+      className="space-y-2 rounded-lg border border-red-500/50 bg-red-950/20 p-3"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (ready) await useTeam.getState().deleteTeam(name.trim(), pin);
+      }}
+    >
+      <p className="text-sm font-semibold text-red-200">{t('Delete the team "{name}"', { name: teamName })}</p>
+      <ul className="list-disc space-y-0.5 pl-4 text-xs text-slate-300">
+        <li>{t('The member list, practice records and test scores are deleted.')}</li>
+        <li>{t('Every song folder ({n}) goes with its scores and the recordings members handed in.', { n: roster?.songs.length ?? 0 })}</li>
+        <li>{t('All {n} members are disconnected; their invite link stops working.', { n: roster?.members.length ?? 0 })}</li>
+        <li>{t('Everything goes to the Drive trash of the account that deployed the script. It can be restored from there for 30 days.')}</li>
+        <li>{t('The team folder itself and other files in it stay.')}</li>
+      </ul>
+      <label className="flex items-center gap-2 text-xs text-slate-300">
+        <span className="w-28 shrink-0 text-slate-500">{t('Leader name')}</span>
+        <input value={name} onChange={(e) => setName(e.target.value)} className={`${inputCls} flex-1`} maxLength={30} autoComplete="off" />
+      </label>
+      <label className="flex items-center gap-2 text-xs text-slate-300">
+        <span className="w-28 shrink-0 text-slate-500">{t('Key')}</span>
+        <input
+          type="password"
+          inputMode="numeric"
+          value={pin}
+          onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+          className={`${inputCls} w-20 text-center font-mono`}
+          placeholder="····"
+          autoComplete="off"
+        />
+      </label>
+      <label className="flex items-center gap-2 text-xs text-slate-300">
+        <span className="w-28 shrink-0 text-slate-500">{t('Type the team name')}</span>
+        <input value={typed} onChange={(e) => setTyped(e.target.value)} className={`${inputCls} flex-1`} placeholder={teamName} autoComplete="off" />
+      </label>
+      <div className="flex items-center justify-end gap-2">
+        <button type="button" className={btnCls} onClick={() => setOpen(false)} disabled={busy === 'deleteTeam'}>
+          {t('Cancel')}
+        </button>
+        <button type="submit" className="h-7 rounded bg-red-600 px-2.5 text-xs font-semibold text-white disabled:opacity-40" disabled={!ready || busy !== null}>
+          {busy === 'deleteTeam' ? t('Deleting') : t('Delete the team')}
+        </button>
+      </div>
+    </form>
   );
 }

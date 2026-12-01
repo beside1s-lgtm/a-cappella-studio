@@ -95,8 +95,13 @@ function teamFolder_(id) {
 }
 
 function find_(folder, name) {
+  // Files in the trash still show up here; a deleted team must stay deleted.
   var it = folder.getFilesByName(name);
-  return it.hasNext() ? it.next() : null;
+  while (it.hasNext()) {
+    var f = it.next();
+    if (!f.isTrashed()) return f;
+  }
+  return null;
 }
 
 function readJson_(folder, name) {
@@ -569,6 +574,34 @@ ACTIONS.member = function (folder, p) {
   } else throw fail_('format', 'Unknown member change');
   saveTeam_(folder, t);
   return { ok: true };
+};
+
+/**
+ * Deletes the team (leader, with name and key again). The team file, the
+ * practice file and every song folder (scores and members' recordings) go to
+ * the Drive trash, where the leader can restore them for 30 days. The team
+ * folder itself and anything else in it stay. Every member is disconnected.
+ */
+ACTIONS.deleteTeam = function (folder, p) {
+  var t = loadTeam_(folder);
+  leader_(t, p);
+  if (!sameName_(p.leaderName, t.leaderName) || hash_(t.pin.salt, 'pin:' + String(p.pin || '')) !== t.pin.hash) {
+    throw fail_('pin', 'Name or key is not right');
+  }
+  var songs = 0;
+  for (var i = 0; i < t.songs.length; i++) {
+    var s = t.songs[i];
+    if (!s.folderId) continue;
+    try {
+      DriveApp.getFolderById(s.folderId).setTrashed(true);
+      songs++;
+    } catch (err) {}
+  }
+  var pf = find_(folder, PRACTICE_FILE);
+  if (pf) pf.setTrashed(true);
+  var tf = find_(folder, TEAM_FILE);
+  if (tf) tf.setTrashed(true);
+  return { ok: true, songs: songs, members: t.members.length };
 };
 
 ACTIONS.settings = function (folder, p) {

@@ -120,6 +120,8 @@ interface TeamState {
   leaderLogin: (leaderName: string, pin: string) => Promise<boolean>;
   signOutLeader: () => void;
   forgetLeaderTeam: () => void;
+  /** Deletes the team for good (team file, practice, song folders to the Drive trash); name and key again. */
+  deleteTeam: (leaderName: string, pin: string) => Promise<boolean>;
   loadRoster: () => Promise<void>;
   saveSong: () => Promise<boolean>;
   leaderOpenSong: (songId: string) => Promise<boolean>;
@@ -315,6 +317,23 @@ export const useTeam = create<TeamState>()((set, get) => {
     forgetLeaderTeam: () => {
       putDevice({ leader: null, role: null });
       set({ unlocked: false, roster: null, welcome: false, failure: null });
+    },
+
+    deleteTeam: async (leaderName, pin) => {
+      const ok = await run('deleteTeam', async () => {
+        try {
+          await asLeader('deleteTeam', { leaderName, pin }, { write: true });
+        } catch (err) {
+          // A connection script from before this action answers "Unknown action".
+          if (err instanceof TeamError && err.code === 'format' && /unknown action/i.test(err.detail)) throw new TeamError('old_bridge', err.detail);
+          throw err;
+        }
+        return true;
+      });
+      if (!ok) return false;
+      putDevice({ leader: null, role: null });
+      set({ unlocked: false, roster: null, welcome: false, failure: null });
+      return true;
     },
 
     loadRoster: async () => {
