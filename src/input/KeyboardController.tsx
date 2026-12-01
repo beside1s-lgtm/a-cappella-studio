@@ -4,6 +4,8 @@ import { DURATION_KEYS } from '../lib/music';
 import { openProjectFile, saveProjectFile } from '../store/fileActions';
 import { restartPlayback, togglePause } from '../components/layout/TransportControls';
 import { clearSamulHeldKeys, handleSamulKey, handleSamulKeyUp } from '../samulnori/keys';
+import { copyCells, pasteCells, useSamul } from '../samulnori/samulStore';
+import { t } from '../i18n';
 
 /**
  * Global NWC-style keyboard input. It never subscribes to the store, so key
@@ -24,12 +26,20 @@ import { clearSamulHeldKeys, handleSamulKey, handleSamulKeyUp } from '../samulno
  *   S                    slur the dragged notes (again: remove that slur)
  *   L                    edit lyric
  *   Escape               clear the note selection
+ *   Ctrl+C / Ctrl+V      copy the dragged notes / paste them at the cursor
  *   Backspace / Delete   delete before / after cursor
  *   Ctrl+Z / Ctrl+Y      undo / redo (also Ctrl+Shift+Z)
  *   Ctrl+S / Ctrl+O      save / open project file
  *   Space                pause / continue (works in every view)
  *   Enter                play from the cursor bar (works in every view)
  */
+/** C / V by physical key, or by the character (also the Korean keys on C and V). */
+function clipKey(e: KeyboardEvent): 'copy' | 'paste' | null {
+  if (e.code === 'KeyC' || e.key === 'c' || e.key === 'C' || e.key === 'ㅊ') return 'copy';
+  if (e.code === 'KeyV' || e.key === 'v' || e.key === 'V' || e.key === 'ㅍ') return 'paste';
+  return null;
+}
+
 export function KeyboardController() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -69,7 +79,26 @@ export function KeyboardController() {
       if (s.lyricEdit || s.view === 'grid') return;
       if (e.metaKey) return;
 
+      // Copy / paste of the dragged notes or cells (an in-app clipboard).
+      const clip = e.ctrlKey && !e.altKey && !e.shiftKey ? clipKey(e) : null;
+      if (clip) {
+        // Leave Ctrl+C alone when text on the page is selected (copying it as usual).
+        if (clip === 'copy' && window.getSelection()?.toString()) return;
+        e.preventDefault();
+        if (s.project.mode === 'samulnori') {
+          if (clip === 'paste') pasteCells();
+          else if (!copyCells()) s.setStatus(t('Drag across the cells to copy first'));
+        } else if (clip === 'paste') s.pasteClipboard();
+        else s.copySelection();
+        return;
+      }
+
       if (s.project.mode === 'samulnori') {
+        if (e.key === 'Escape' && useSamul.getState().sel) {
+          useSamul.getState().setSel(null);
+          e.preventDefault();
+          return;
+        }
         if (handleSamulKey(e)) e.preventDefault();
         return;
       }

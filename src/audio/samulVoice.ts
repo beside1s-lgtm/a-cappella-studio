@@ -40,7 +40,7 @@ function buffersFor(sound: SynthSound, sr: number): Buffers {
  * first press of play does not stall. Called when a samulnori score opens.
  */
 export function warmSamulSounds(sr: number) {
-  const todo: SynthSound[] = ['gaeng', 'gaengShort', 'gaengMute', 'gung', 'tta', 'buk', 'bukRim', 'jing'];
+  const todo: SynthSound[] = ['gaeng', 'gaengShort', 'gaengMute', 'gaengDead', 'gung', 'tta', 'buk', 'bukRim', 'jing'];
   const step = () => {
     const s = todo.shift();
     if (!s) return;
@@ -51,14 +51,14 @@ export function warmSamulSounds(sr: number) {
 }
 
 const SOUNDS_OF: Record<SamulInstrument, SynthSound[]> = {
-  kkwaenggwari: ['gaeng', 'gaengShort', 'gaengMute'],
+  kkwaenggwari: ['gaeng', 'gaengShort', 'gaengMute', 'gaengDead'],
   jing: ['jing'],
   janggu: ['gung', 'tta'],
   buk: ['buk', 'bukRim'],
 };
 
 /** Strokes that stop the ringing of the same instrument. */
-const DAMPS = new Set<SamulSound>(['gaengShort', 'gaengMute', 'none']);
+const DAMPS = new Set<SamulSound>(['gaengShort', 'gaengMute', 'gaengDead', 'none']);
 
 interface Ringing {
   src: AudioBufferSourceNode;
@@ -81,13 +81,33 @@ export class SamulVoice implements GuideVoice {
     for (const s of inst ? SOUNDS_OF[inst] : []) buffersFor(s, sr);
   }
 
-  play(code: number, when: number, _dur: number, vel = 0.8) {
+  play(code: number, when: number, dur: number, vel = 0.8) {
     const stroke = strokeByCode(code);
     if (!stroke) return;
     if (stroke.sounds.some((s) => DAMPS.has(s))) this.damp(when);
     if (vel <= 0) return;
+    if (stroke.roll) {
+      this.roll(stroke.sounds, when, dur, vel);
+      return;
+    }
     this.turn++;
     for (const s of stroke.sounds) if (s !== 'none') this.hit(s, when, vel);
+  }
+
+  /**
+   * A roll ("garreureureu"): about 15 quick hits a second for the whole cell,
+   * alternately a little stronger and weaker; the open rings pile up into a
+   * shimmer until a muted stroke stops them.
+   */
+  private roll(sounds: SamulSound[], when: number, dur: number, vel: number) {
+    const n = Math.max(2, Math.round(Math.max(0.05, dur) * 15));
+    const step = dur / n;
+    for (let i = 0; i < n; i++) {
+      this.turn++;
+      const v = vel * (i % 2 ? 0.62 : 0.78) * (0.92 + Math.random() * 0.16);
+      const at = when + i * step + (i ? (Math.random() - 0.5) * step * 0.15 : 0);
+      for (const s of sounds) if (s !== 'none') this.hit(s, at, v);
+    }
   }
 
   private hit(sound: SynthSound, when: number, vel: number) {

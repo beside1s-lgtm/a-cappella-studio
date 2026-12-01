@@ -1,5 +1,6 @@
 import { create, type StoreApi } from 'zustand';
 import type { Measure, SamulDynamic, SamulSection, ScoreProject } from '../types/score';
+import { createMeasure } from '../lib/factory';
 import { useEditor } from '../store/projectStore';
 import {
   CELL,
@@ -8,6 +9,7 @@ import {
   HALF,
   isStroke,
   mapCellEvent,
+  putCells,
   readRow,
   setDynamic,
   setRepeat,
@@ -16,6 +18,7 @@ import {
   setStroke,
   toggleShade,
   withSection,
+  type Cell,
   type Part,
 } from './grid';
 import { codePitch, isSamulPreset, strokeForKey, type SamulInstrument, type SamulNotation } from './strokes';
@@ -29,6 +32,18 @@ import { t as tr } from '../i18n';
  * the cursor bar, the voice list and undo keep working unchanged. Every edit
  * writes a new project into the main store, which records the undo step.
  */
+/** A cell on the score: instrument line, row (bar) and cell in it. */
+export interface CellPos {
+  ti: number;
+  mi: number;
+  cell: number;
+}
+
+export interface SamulSelection {
+  anchor: CellPos;
+  focus: CellPos;
+}
+
 interface SamulUi {
   cell: number;
   /** 0 = whole cell; 1 / 2 = first / second half (half mode). */
@@ -44,6 +59,9 @@ interface SamulUi {
   setNotation: (n: SamulNotation) => void;
   toggleHalfMode: () => void;
   place: (trackId: string, measureIndex: number, cell: number, part: Part) => void;
+  /** Cells picked by dragging (instruments a..b, cells a..b along the line); null: none. */
+  sel: SamulSelection | null;
+  setSel: (sel: SamulSelection | null) => void;
 }
 
 const ORDER_KEY = 'acs.samul.order';
@@ -111,8 +129,10 @@ function samulState(set: StoreApi<SamulUi>['setState'], get: StoreApi<SamulUi>['
     place: (trackId, measureIndex, cell, part) => {
       const ed = useEditor.getState();
       if (trackId !== ed.activeTrackId || measureIndex !== ed.cursor.measureIndex) ed.setCursor(trackId, measureIndex, 0);
-      set({ cell, part });
+      set({ cell, part, sel: null });
     },
+    sel: null,
+    setSel: (sel) => set({ sel }),
   };
 }
 
@@ -233,6 +253,25 @@ export function inputStroke(code: number) {
   if (writeMeasure((m, cells) => setStroke(m, cells, ui.cell, ui.part, code))) moveCell(1);
 }
 
+/**
+ * Writes a stroke (or a rest when code is null) in half a cell, without
+ * switching to half-cell mode: on a whole cell it fills the first half and
+ * stays on the second; on a second half it fills it and moves to the next
+ * cell. Two presses fill one cell, e.g. ut-gae, gae-gae, gae-gaeng.
+ */
+export function inputHalfStroke(code: number | null) {
+  const { ui } = ctx();
+  const part: Part = ui.part === 2 ? 2 : 1;
+  if (!writeMeasure((m, cells) => setStroke(m, cells, ui.cell, part, code))) {
+    // Same content already there: still step on, as typing over a cell does.
+    if (part === 2) moveCell(1);
+    else useSamul.setState({ part: 2 });
+    return;
+  }
+  if (part === 1) useSamul.setState({ part: 2 });
+  else moveCell(1);
+}
+
 /** Stroke for a key of the active instrument (null when that key means nothing there). */
 export function strokeKey(key: string): number | null {
   const inst = activeInstrument();
@@ -331,4 +370,109 @@ export function editSection(patch: Partial<SamulSection> | null) {
   const sections = withSection(ed.project, mi, patch);
   const { sections: _old, ...rest } = ed.project;
   useEditor.setState({ project: sections ? { ...rest, sections } : rest });
+}
+
+/* ------------------------------------------------------------------ */
+/* Copy / paste of dragged cells                                       */
+/* ------------------------------------------------------------------ */
+
+/** Cells copied with Ctrl+C: one run of cells per instrument line, top to bottom. */
+let clipboard: { preset: string; cells: Cell[] }[] | null = null;
+
+/** Instruments and cells (along the line) of a selection, in order. */
+export function selectionBounds(sel: SamulSelection, cells: number) {
+  const pa = sel.anchor.mi * cells + sel.anchor.cell;
+  const pb = sel.focus.mi * cells + sel.focus.cell;
+  return {
+    t0: Math.min(sel.anchor.ti, sel.focus.ti),
+    t1: Math.max(sel.anchor.ti, sel.focus.ti),
+    p0: Math.min(pa, pb),
+    p1: Math.max(pa, pb),
+  };
+}
+
+export function copyCells(): boolean {
+  const { ed, ui, cells } = ctx();
+  if (!ui.sel) return false;
+  const { t0, t1, p0, p1 } = selectionBounds(ui.sel, cells);
+  clipboard = [];
+  for (let ti = t0; ti <= t1; ti++) {
+    const t = ed.project.tracks[ti];
+    if (!t) continue;
+    const run: Cell[] = [];
+    for (let p = p0; p <= p1; p++) {
+      const m = t.measures[Math.floor(p / cells)];
+      const c = m && readRow(m, cells)[p % cells];
+      if (c) run.push(c);
+    }
+    clipboard.push({ preset: t.preset, cells: run });
+  }
+  const n = p1 - p0 + 1;
+  status(
+    t1 > t0
+      ? tr('Copied {count} cells of {parts} instruments. Click where they go and press Ctrl+V', { count: n, parts: t1 - t0 + 1 })
+      : tr('Copied {count} cells. Click where they go and press Ctrl+V', { count: n }),
+    'info',
+  );
+  return true;
+}
+
+/**
+ * Writes the copied cells from the cursor cell on, over what is there, from
+ * the cursor instrument down; bars are added at the end when needed. The
+ * cursor then moves just past the pasted cells, so Ctrl+V again repeats them.
+ */
+export function pasteCells() {
+  const { ed, track, ui, cells, mi } = ctx();
+  if (!track) return;
+  if (!clipboard?.length) {
+    status(tr('Nothing copied yet: drag across cells and press Ctrl+C'));
+    return;
+  }
+  const ti0 = ed.project.tracks.indexOf(track);
+  const start = mi * cells + ui.cell;
+  const len = Math.max(...clipboard.map((r) => r.cells.length));
+  const needRows = Math.ceil((start + len) / cells);
+  let project = ed.project;
+  if (needRows > project.measureCount) {
+    const add = needRows - project.measureCount;
+    project = {
+      ...project,
+      measureCount: needRows,
+      tracks: project.tracks.map((t) => ({ ...t, measures: [...t.measures, ...Array.from({ length: add }, () => createMeasure())] })),
+    };
+  }
+  let skipped = 0;
+  const tracks = project.tracks.slice();
+  clipboard.forEach((r, k) => {
+    const t = tracks[ti0 + k];
+    if (!t) return;
+    // Strokes belong to an instrument: kkwaenggwari cells make no sense on the buk line.
+    if (t.preset !== r.preset) {
+      skipped++;
+      return;
+    }
+    const measures = t.measures.slice();
+    for (let row = Math.floor(start / cells); row * cells < start + r.cells.length; row++) {
+      const from = Math.max(start, row * cells);
+      const part = r.cells.slice(from - start, Math.min(r.cells.length, (row + 1) * cells - start));
+      measures[row] = putCells(measures[row], cells, from - row * cells, part);
+    }
+    tracks[ti0 + k] = { ...t, measures };
+  });
+  if (skipped === clipboard.length) {
+    status(tr('These cells were copied from another instrument; paste them on the same instrument'));
+    return;
+  }
+  const end = start + len;
+  const row = Math.min(project.measureCount - 1, Math.floor(end / cells));
+  useEditor.setState({
+    project: { ...project, tracks },
+    cursor: { measureIndex: row, index: 0 },
+    statusTone: skipped ? 'warning' : 'info',
+    status: skipped
+      ? tr('Pasted; {count} line(s) of another instrument were left out', { count: skipped })
+      : tr('Pasted {count} cells', { count: len }),
+  });
+  useSamul.setState({ cell: Math.min(cells - 1, end - row * cells), part: ui.halfMode ? 1 : 0, sel: null });
 }

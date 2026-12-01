@@ -2,6 +2,7 @@ import {
   backspace,
   clearCell,
   inputGrace,
+  inputHalfStroke,
   inputStroke,
   moveCell,
   moveRow,
@@ -20,8 +21,12 @@ import {
  * Number keys keep the strokes easy to remember (letters spread over the
  * whole keyboard were hard to learn); the numeric keypad works too.
  *
- *   1 ... 9              stroke of the instrument, in palette order; Shift+number: grace stroke before it
- *   0                    leave the cell empty and move on
+ *   1 ... 9              stroke of the instrument, in palette order (whole cell)
+ *   Shift+1 ... 9        the same stroke in half a cell: first half, then second half
+ *                        (Shift+4 Shift+4 = gae-gae in one cell)
+ *   Alt+1 ... 9          grace stroke before the stroke
+ *   R                    roll (kkwaenggwari: garreureu...); Shift+R: half a cell
+ *   0                    leave the cell empty and move on; Shift+0: half a cell
  *   /                    half-cell mode on / off
  *   [ / ]                up / down triangle on the stroke
  *   -                    shade the cell (gungchae)
@@ -58,7 +63,7 @@ export function handleSamulKey(e: KeyboardEvent): boolean {
   const ctrl = e.ctrlKey;
   // Numpad digits are strokes even with NumLock off (then e.key is End, ArrowDown, ...).
   const pad = /^Numpad([0-9])$/.exec(e.code);
-  if (pad && !ctrl && !e.altKey) return digitKey(e, pad[1]);
+  if (pad && !ctrl) return digitKey(e, pad[1]);
   switch (e.key) {
     case 'ArrowLeft':
       if (ctrl) moveRow(-1);
@@ -97,7 +102,10 @@ export function handleSamulKey(e: KeyboardEvent): boolean {
     default:
       break;
   }
-  if (ctrl || e.altKey) return false;
+  if (ctrl) return false;
+  // Alt+number: grace stroke (the only Alt key here besides Alt+Up / Alt+Down).
+  const digit = /^Digit([0-9])$/.exec(e.code);
+  if (e.altKey) return digit ? digitKey(e, digit[1]) : false;
   if (!e.shiftKey) {
     if (e.code === 'Slash' || e.code === 'NumpadDivide') {
       if (firstPress(e)) useSamul.getState().toggleHalfMode();
@@ -117,23 +125,36 @@ export function handleSamulKey(e: KeyboardEvent): boolean {
     useSamul.getState().setLyricMode(true);
     return true;
   }
+  if (e.code === 'KeyR') {
+    const code = strokeKey('R');
+    if (code === null) return false;
+    if (firstPress(e)) write(e, code);
+    return true;
+  }
   // Use the physical key: Shift changes the character (Shift+1 is "!").
-  const m = /^Digit([0-9])$/.exec(e.code);
-  if (!m) return false;
-  return digitKey(e, m[1]);
+  if (!digit) return false;
+  return digitKey(e, digit[1]);
 }
 
-/** 0: empty cell; 1-9: stroke of the instrument (Shift: grace stroke). */
+/** Plain: whole cell; Shift: half a cell; Alt: grace stroke before the stroke. */
+function write(e: KeyboardEvent, code: number) {
+  if (e.altKey) inputGrace(code);
+  else if (e.shiftKey) inputHalfStroke(code);
+  else inputStroke(code);
+}
+
+/** 0: empty cell (Shift: empty half); 1-9: stroke of the instrument. */
 function digitKey(e: KeyboardEvent, d: string): boolean {
   if (d === '0') {
-    if (e.shiftKey) return false;
-    if (firstPress(e)) clearCell(true);
+    if (e.altKey) return false;
+    if (firstPress(e)) {
+      if (e.shiftKey) inputHalfStroke(null);
+      else clearCell(true);
+    }
     return true;
   }
   const code = strokeKey(d);
   if (code === null) return false;
-  if (!firstPress(e)) return true;
-  if (e.shiftKey) inputGrace(code);
-  else inputStroke(code);
+  if (firstPress(e)) write(e, code);
   return true;
 }

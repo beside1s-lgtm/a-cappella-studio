@@ -28,6 +28,7 @@ import {
   createRest,
   createTrack,
   insertIndexFor,
+  uid,
   VOICE_PRESETS,
 } from '../lib/factory';
 import {
@@ -125,6 +126,10 @@ interface EditorState {
   /** Selects the notes from anchor to focus (inclusive); equal ends clear it. */
   setSelection: (trackId: string, anchor: EventPos, focus: EventPos) => void;
   clearSelection: () => void;
+  /** Copies the dragged notes and rests (Ctrl+C). */
+  copySelection: () => void;
+  /** Inserts the copied notes at the cursor, flowing on into the next bars (Ctrl+V). */
+  pasteClipboard: () => void;
 
   // note entry
   setInputDuration: (d: DurationValue) => void;
@@ -297,6 +302,9 @@ function restore(snap: Snapshot): Partial<EditorState> {
     lyricEdit: null,
   };
 }
+
+/** Notes copied with Ctrl+C (in this tab only). */
+let noteClipboard: NoteEvent[] | null = null;
 
 const initialProject = loadAutosave() ?? createDefaultProject();
 const initialTrack = initialProject.tracks[0];
@@ -598,6 +606,69 @@ export const useEditor = create<EditorState>()((set, get) => {
     },
 
     clearSelection: () => set({ selection: null }),
+
+    copySelection: () => {
+      const s = get();
+      const sel = s.selection;
+      const track = sel && findTrack(s, sel.trackId);
+      if (!sel || !track) {
+        set({ statusTone: 'warning', status: tr('Drag across the notes to copy first') });
+        return;
+      }
+      noteClipboard = selectedEvents(sel, track).map((x) => x.e);
+      set({
+        statusTone: 'info',
+        status: tr('Copied {count} note(s). Click where they go and press Ctrl+V', { count: noteClipboard.length }),
+      });
+    },
+
+    pasteClipboard: () => {
+      const s = get();
+      const track = findTrack(s, s.activeTrackId);
+      if (!track) return;
+      if (!noteClipboard?.length) {
+        set({ statusTone: 'warning', status: tr('Nothing copied yet: drag across notes and press Ctrl+C') });
+        return;
+      }
+      const capacity = measureCapacity(s.project.timeSignature);
+      let project = s.project;
+      let { measureIndex, index } = s.cursor;
+      const measureOf = () => project.tracks.find((t) => t.id === track.id)!.measures[measureIndex];
+      // A bar holding only rests is empty music: the pasted notes take its place.
+      const clearRestBar = () => {
+        const m = measureOf();
+        if (m.events.length && m.events.every((e) => e.kind === 'rest'))
+          project = mapMeasure(project, track.id, measureIndex, (x) => ({ ...x, events: [] }));
+      };
+      if (index === 0) clearRestBar();
+      for (const src of noteClipboard) {
+        const e: NoteEvent = { ...src, id: uid(src.kind === 'note' ? 'n' : 'r') };
+        const m = measureOf();
+        const used = measureTicks(m);
+        // At the end of a bar the note goes on to the next bar when it would not fit.
+        if (index === m.events.length && used > 0 && used + eventTicks(e) > capacity) {
+          if (measureIndex === project.measureCount - 1) project = appendMeasure(project);
+          measureIndex += 1;
+          index = 0;
+          clearRestBar();
+        }
+        project = mapMeasure(project, track.id, measureIndex, (x) => {
+          const events = x.events.slice();
+          events.splice(index, 0, e);
+          return { ...x, events };
+        });
+        index += 1;
+      }
+      const cursor = { measureIndex, index };
+      set({
+        project,
+        cursor,
+        cursorPitch: pitchNear(findTrack({ project }, track.id), cursor, s.cursorPitch),
+        lyricEdit: null,
+        statusTone: 'info',
+        status: tr('Pasted {count} note(s)', { count: noteClipboard.length }),
+      });
+    },
 
     /* note entry ---------------------------------------------------- */
 

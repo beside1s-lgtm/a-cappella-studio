@@ -19,7 +19,7 @@ export function isSamulPreset(p: VoicePreset): p is SamulInstrument {
 }
 
 /** Sound family used by the built-in synth (audio/samulVoice.ts). */
-export type SamulSound = 'gaeng' | 'gaengShort' | 'gaengMute' | 'jing' | 'gung' | 'tta' | 'buk' | 'bukRim' | 'none';
+export type SamulSound = 'gaeng' | 'gaengShort' | 'gaengMute' | 'gaengDead' | 'jing' | 'gung' | 'tta' | 'buk' | 'bukRim' | 'none';
 
 export interface Stroke {
   code: number;
@@ -40,6 +40,8 @@ export interface Stroke {
   sym: string;
   /** Symbol drawn smaller (light strokes). */
   symSmall?: boolean;
+  /** Played as quick repeated hits for the whole length of the cell (a roll). */
+  roll?: boolean;
 }
 
 const S = (
@@ -64,6 +66,8 @@ export const STROKES: Stroke[] = [
   S(65, 'kkwaenggwari', '듭', '6', 'Stopped stroke', [68], 0.55, ['gaengMute']), // 듭
   S(66, 'kkwaenggwari', '웃', '7', 'Stop (no sound)', [], 0, ['none']), // 웃
   S(67, 'kkwaenggwari', '지', '8', 'Grace stroke', [67], 0.4, ['gaengMute'], true), // 지
+  S(68, 'kkwaenggwari', '딱', '9', 'Clamped stroke (no ring)', [68], 0.9, ['gaengDead']), // 딱
+  { ...S(69, 'kkwaenggwari', '가르', 'R', 'Roll (continuous)', [67], 0.7, ['gaeng'], true), roll: true }, // 가르르
   // jing
   S(70, 'jing', '징', '1', 'Jing stroke', [52], 0.9, ['jing']), // 징
   // janggu
@@ -98,6 +102,8 @@ const SYMBOLS: Record<number, [string, boolean?]> = {
   65: ['ㆍ'], // deup: light stopped
   66: ['∨'], // ut: rest
   67: ['×'], // ji
+  68: ['■'], // clamped, no ring
+  69: ['○~'], // roll
   70: ['◎'], // jing
   72: ['Φ'], // deong: both heads
   73: ['○'], // gung: left head

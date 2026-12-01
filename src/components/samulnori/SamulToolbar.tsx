@@ -3,7 +3,9 @@ import { useShallow } from 'zustand/react/shallow';
 import { useEditor } from '../../store/projectStore';
 import {
   clearCell,
+  copyCells,
   dynamicAtCursor,
+  pasteCells,
   editSection,
   inputStroke,
   setRowNoteText,
@@ -94,7 +96,7 @@ const MARK_SYMBOLS = ['×', '반', '◁', '▷', '↗', '↘']; // × 반 ◁ �
 export const SamulToolbar = memo(function SamulToolbar() {
   const t = useT();
   const ui = useSamul(
-    useShallow((s) => ({ cell: s.cell, part: s.part, halfMode: s.halfMode, order: s.order, notation: s.notation, lyricMode: s.lyricMode })),
+    useShallow((s) => ({ cell: s.cell, part: s.part, halfMode: s.halfMode, order: s.order, notation: s.notation, lyricMode: s.lyricMode, sel: !!s.sel })),
   );
   const st = useEditor(
     useShallow((s) => {
@@ -140,7 +142,7 @@ export const SamulToolbar = memo(function SamulToolbar() {
             onMouseDown={keepFocus}
             onClick={() => inputStroke(s.code)}
             className={`${btn} ${st.code === s.code ? on : off}`}
-            title={`${s.syl} - ${t(s.label)} (${s.key}; Shift+${s.key}: ${t('grace stroke')})`}
+            title={`${s.syl} - ${t(s.label)} (${s.key}; Shift+${s.key}: ${t('half a cell')}; Alt+${s.key}: ${t('grace stroke')})`}
           >
             <span className={strokeText(s, ui.notation).small ? 'text-[10px]' : 'text-sm'}>{strokeText(s, ui.notation).text}</span>
             <Kbd>{s.key}</Kbd>
@@ -170,6 +172,26 @@ export const SamulToolbar = memo(function SamulToolbar() {
           title={t('Write lyrics (chant) under the cells (L)')}
         >
           {t('Lyrics')} <Kbd>L</Kbd>
+        </button>
+        <button
+          type="button"
+          onMouseDown={keepFocus}
+          onClick={() => {
+            if (!copyCells()) useEditor.getState().setStatus(t('Drag across the cells to copy first'));
+          }}
+          className={`${btn} ${ui.sel ? on : off}`}
+          title={t('Copy the cells selected by dragging (Ctrl+C); drag across several instruments to copy them together')}
+        >
+          {t('Copy')} <Kbd>Ctrl+C</Kbd>
+        </button>
+        <button
+          type="button"
+          onMouseDown={keepFocus}
+          onClick={() => pasteCells()}
+          className={`${btn} ${off}`}
+          title={t('Paste the copied cells from the cursor cell on, over what is there (Ctrl+V)')}
+        >
+          {t('Paste')} <Kbd>Ctrl+V</Kbd>
         </button>
         <div className="mx-1 h-5 w-px shrink-0 bg-slate-700" />
         <span className="whitespace-nowrap text-xs text-slate-400">{t('Dynamics here')}</span>

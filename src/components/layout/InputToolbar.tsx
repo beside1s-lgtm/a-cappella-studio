@@ -128,6 +128,24 @@ export const InputToolbar = memo(function InputToolbar() {
       >
         {t('Slur')} <Kbd>S</Kbd>
       </button>
+      <button
+        type="button"
+        onMouseDown={keepFocus}
+        onClick={() => a.copySelection()}
+        className={`${btn} ${st.hasSelection ? on : off}`}
+        title={t('Copy the notes selected by dragging (Ctrl+C)')}
+      >
+        {t('Copy')} <Kbd>Ctrl+C</Kbd>
+      </button>
+      <button
+        type="button"
+        onMouseDown={keepFocus}
+        onClick={() => a.pasteClipboard()}
+        className={`${btn} ${off}`}
+        title={t('Paste the copied notes at the cursor (Ctrl+V)')}
+      >
+        {t('Paste')} <Kbd>Ctrl+V</Kbd>
+      </button>
       {/* Lyrics stay available in ensemble mode through the L key, for text cues. */}
       {!orchestra && <button
         type="button"

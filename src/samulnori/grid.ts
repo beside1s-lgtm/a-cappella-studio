@@ -154,6 +154,17 @@ function withRow(m: Measure, row: Cell[]): Measure {
   return { ...m, events: rowEvents(row) };
 }
 
+/** Writes copies of whole cells (strokes, shading, lyrics) from `cell` on; cells past the row end are dropped. */
+export function putCells(m: Measure, cells: number, cell: number, list: Cell[]): Measure {
+  const row = readRow(m, cells).slice();
+  const copy = (e: NoteEvent): NoteEvent => ({ ...e, id: uid(e.kind === 'note' ? 'n' : 'r') });
+  list.forEach((c, k) => {
+    if (cell + k >= cells) return;
+    row[cell + k] = c.kind === 'full' ? { kind: 'full', e: copy(c.e) } : { kind: 'split', a: copy(c.a), b: copy(c.b) };
+  });
+  return withRow(m, row);
+}
+
 function strokeEvent(code: number, d: DurationValue, keep?: NoteEvent): NoteEvent {
   return {
     id: uid('n'),

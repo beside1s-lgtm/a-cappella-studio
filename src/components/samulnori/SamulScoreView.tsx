@@ -7,7 +7,7 @@ import { getAudioContext } from '../../audio/context';
 import { warmSamulSounds } from '../../audio/samulVoice';
 import { CELL } from '../../samulnori/grid';
 import { useEditor } from '../../store/projectStore';
-import { useSamul } from '../../samulnori/samulStore';
+import { selectionBounds, useSamul, type CellPos } from '../../samulnori/samulStore';
 import { hitCell, LYRIC_H, makeGeo, passageRanges, rowOriginX, rowSvg, sectionH, sectionSvg, type Block, type Geo } from '../../samulnori/render';
 import type { VoiceTrack } from '../../types/score';
 import { PLAYER_ONLY } from '../../mobile/playerMode';
@@ -51,6 +51,7 @@ const BarView = memo(function BarView({
   trackId,
   mi,
   onPick,
+  onDrag,
 }: {
   html: string;
   width: number;
@@ -60,6 +61,8 @@ const BarView = memo(function BarView({
   mi: number;
   /** Opens the stroke picker at the clicked cell (`same`: the cursor was already there). */
   onPick: (same: boolean) => void;
+  /** Starts a drag selection at the press (`extend`: Shift+click, from the cursor cell). */
+  onDrag: (e: React.MouseEvent, extend: boolean) => void;
 }) {
   const onMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -70,6 +73,10 @@ const BarView = memo(function BarView({
     const rect = e.currentTarget.getBoundingClientRect();
     const hit = hitCell(geo, 0, e.clientX - rect.left);
     if (!hit) return;
+    if (e.shiftKey && !PLAYER_ONLY) {
+      onDrag(e, true);
+      return;
+    }
     const ui = useSamul.getState();
     const ed = useEditor.getState();
     const part = ui.halfMode ? hit.half : 0;
@@ -77,6 +84,7 @@ const BarView = memo(function BarView({
     ui.place(trackId, mi, hit.cell, part);
     if (PLAYER_ONLY) jumpToCursorBar();
     onPick(same);
+    if (!PLAYER_ONLY) onDrag(e, false);
   };
   return (
     <div
@@ -185,6 +193,7 @@ export const SamulScoreView = memo(function SamulScoreView({ onlyTrackId, readOn
     if (lyricMode) setPicker(false);
   }, [lyricMode]);
   const closePicker = useCallback(() => setPicker(false), []);
+  const sel = useSamul((s) => s.sel);
 
   const notation = useSamul((s) => s.notation);
   const geo = useMemo(() => makeGeo(project, 0, 'instrument', CELL_W, notation), [project, notation]);
@@ -272,6 +281,79 @@ export const SamulScoreView = memo(function SamulScoreView({ onlyTrackId, readOn
         : { left: LINE_PAD + NAME_W + xs[m] + geos[m].lead, top: headH, width: geo.cells * geo.cellW, height: linesH },
   };
 
+  // Cell under a pointer position (clamped to the score), for drag selection.
+  const posAt = useRef<(x: number, y: number) => CellPos | null>(() => null);
+  posAt.current = (clientX, clientY) => {
+    const box = linesRef.current?.getBoundingClientRect();
+    if (!box || !project.tracks.length) return null;
+    const x = clientX - box.left - LINE_PAD - NAME_W;
+    const y = clientY - box.top - headH;
+    let ti = 0;
+    tops.forEach((top, i) => {
+      if (y >= top - LINE_GAP / 2) ti = i;
+    });
+    let m = 0;
+    xs.forEach((bx, i) => {
+      if (x >= bx) m = i;
+    });
+    const cell = Math.max(0, Math.min(geo.cells - 1, Math.floor((x - xs[m] - rowOriginX(geos[m], 0)) / geo.cellW)));
+    // The phone solo view shows one line: map it back to its place among all instruments.
+    const full = fullProject.tracks.findIndex((t) => t.id === project.tracks[ti]?.id);
+    return { ti: full, mi: m, cell };
+  };
+  const onDrag = useCallback(
+    (e: React.MouseEvent, extend: boolean) => {
+      if (readOnly) return;
+      const here = posAt.current(e.clientX, e.clientY);
+      if (!here) return;
+      const ed = useEditor.getState();
+      const ui = useSamul.getState();
+      const anchor: CellPos = extend
+        ? (ui.sel?.anchor ?? { ti: ed.project.tracks.findIndex((t) => t.id === ed.activeTrackId), mi: ed.cursor.measureIndex, cell: ui.cell })
+        : here;
+      if (extend) {
+        ui.setSel({ anchor, focus: here });
+        setPicker(false);
+      }
+      const move = (ev: MouseEvent) => {
+        const p = posAt.current(ev.clientX, ev.clientY);
+        if (!p) return;
+        const same = p.ti === anchor.ti && p.mi === anchor.mi && p.cell === anchor.cell;
+        if (same && !extend) {
+          if (useSamul.getState().sel) useSamul.getState().setSel(null);
+          return;
+        }
+        useSamul.getState().setSel({ anchor, focus: p });
+        setPicker(false);
+      };
+      const up = () => {
+        window.removeEventListener('mousemove', move);
+        window.removeEventListener('mouseup', up);
+      };
+      window.addEventListener('mousemove', move);
+      window.addEventListener('mouseup', up);
+    },
+    [readOnly],
+  );
+
+  // Dragged cells: one band per instrument line, along the line from the first to the last cell.
+  const selRects = useMemo(() => {
+    if (!sel) return [];
+    const b = selectionBounds(sel, geo.cells);
+    const xAt = (p: number) => {
+      const m = Math.min(xs.length - 1, Math.floor(p / geo.cells));
+      return NAME_W + xs[m] + rowOriginX(geos[m], 0) + (p - m * geo.cells) * geo.cellW;
+    };
+    const out: { x: number; y: number; w: number }[] = [];
+    for (let ti = b.t0; ti <= b.t1; ti++) {
+      const vi = project.tracks.findIndex((t) => t.id === fullProject.tracks[ti]?.id);
+      if (vi < 0) continue;
+      const x = xAt(b.p0);
+      out.push({ x, y: headH + tops[vi] + ABOVE, w: xAt(b.p1) + geo.cellW - x });
+    }
+    return out;
+  }, [sel, geo, xs, geos, project.tracks, fullProject.tracks, headH, tops]);
+
   const cursor =
     trackIndex >= 0 && mi < project.measureCount
       ? {
@@ -346,9 +428,16 @@ export const SamulScoreView = memo(function SamulScoreView({ onlyTrackId, readOn
               )}
             </div>
             {lines[ti]?.map((html, m) => (
-              <BarView key={m} html={html} width={widths[m]} height={lineH + lyrH[ti]} geo={geos[m]} trackId={t.id} mi={m} onPick={openPicker} />
+              <BarView key={m} html={html} width={widths[m]} height={lineH + lyrH[ti]} geo={geos[m]} trackId={t.id} mi={m} onPick={openPicker} onDrag={onDrag} />
             ))}
           </div>
+        ))}
+        {selRects.map((r, i) => (
+          <div
+            key={i}
+            className="pointer-events-none absolute rounded-sm border border-amber-500 bg-amber-300/30"
+            style={{ left: r.x + 8 - 1, top: r.y - 1, width: r.w + 2, height: geo.rowH + 2 }}
+          />
         ))}
         {cursor && (
           <div

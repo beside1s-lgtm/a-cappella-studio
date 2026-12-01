@@ -6,7 +6,9 @@
  *
  *   kkwaenggwari  small brass gong, hard stick: many bright inharmonic modes,
  *                 a sharp click; muted strokes are the same modes damped by
- *                 the hand inside the gong.
+ *                 the hand inside the gong; the clamped stroke grips the
+ *                 gong so it hardly rings: a dry "ttak".  A roll is many quick
+ *                 open hits whose rings pile up (played by audio/samulVoice.ts).
  *   jing          large gong, padded mallet: low modes that beat slowly
  *                 against each other ("woong"), upper modes that bloom a
  *                 moment after the hit, a long ring and a soft thump.
@@ -21,7 +23,7 @@
  * where the stroke's force changes the colour.
  */
 
-export type SynthSound = 'gaeng' | 'gaengShort' | 'gaengMute' | 'jing' | 'gung' | 'tta' | 'buk' | 'bukRim';
+export type SynthSound = 'gaeng' | 'gaengShort' | 'gaengMute' | 'gaengDead' | 'jing' | 'gung' | 'tta' | 'buk' | 'bukRim';
 
 export interface Mode {
   /** Frequency in Hz. */
@@ -186,6 +188,11 @@ function kkwaenggwari(sr: number, rand: () => number, hard: boolean, damp: numbe
   addNoise(out, sr, hard ? 0.55 : 0.3, 0.0025, [{ kind: 'hp', f: 3500 }, { kind: 'lp', f: 11000 }], rand);
   addClick(out, sr, hard ? 0.35 : 0.2, 0.5);
   if (damp < 1) addNoise(out, sr, 0.25, 0.008, [{ kind: 'bp', f: 1400, q: 1.2 }], rand);
+  // Gripped gong: the stick knock and a hard metal slap carry the sound.
+  if (damp < 0.06) {
+    addNoise(out, sr, hard ? 0.75 : 0.5, 0.005, [{ kind: 'bp', f: 2300, q: 1 }], rand);
+    addClick(out, sr, hard ? 0.5 : 0.35, 0.6);
+  }
   return finish(out, sr, damp >= 1 ? 0.3 : 0.02);
 }
 
@@ -293,6 +300,8 @@ export function synthSound(sound: SynthSound, sr: number): SoundSet {
           return kkwaenggwari(sr, rand, hard, 0.32);
         case 'gaengMute':
           return kkwaenggwari(sr, rand, hard, 0.11);
+        case 'gaengDead':
+          return kkwaenggwari(sr, rand, hard, 0.04);
         case 'jing':
           return jing(sr, rand);
         case 'gung':
@@ -326,6 +335,7 @@ export const SOUND_GAIN: Record<SynthSound, number> = {
   gaeng: 0.21,
   gaengShort: 0.21,
   gaengMute: 0.2,
+  gaengDead: 0.3,
   jing: 0.3,
   gung: 0.42,
   tta: 0.25,

@@ -640,7 +640,10 @@ export function LiveTestFeedback({
             /** Loud enough to be the player at this velocity (anyone counts until their level is known). */
             const isPlayer = (db: number, vel: number | undefined) =>
               level === null || db - velDb(vel) >= level - RHYTHM_LEVEL_MARGIN_DB;
-            const nearQuiet = (onset: number) => rs.quiet.some((q) => Math.abs(q - onset) <= RHYTHM_TAIL_SEC);
+            // Also the later hits of a roll: they belong to the roll, judged on its first hit.
+            const nearQuiet = (onset: number) =>
+              rs.quiet.some((q) => Math.abs(q - onset) <= RHYTHM_TAIL_SEC) ||
+              notes.some((n) => n.roll && onset > n.start && onset <= n.start + n.dur + RHYTHM_TAIL_SEC);
             const windowOf = (onset: number) => {
               for (let k = Math.max(0, rs.sweep - 2); k < rs.targets.length; k++) {
                 const tg = rs.targets[k];
