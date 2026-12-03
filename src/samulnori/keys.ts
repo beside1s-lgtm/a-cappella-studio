@@ -4,13 +4,16 @@ import {
   inputGrace,
   inputHalfStroke,
   inputStroke,
+  insertBlankCells,
   moveCell,
   moveRow,
   moveTrack,
+  removeCells,
   rowEdge,
   shadeCell,
   strokeKey,
   toggleAccent,
+  typeBlankCell,
   useSamul,
 } from './samulStore';
 
@@ -26,7 +29,8 @@ import {
  *                        (Shift+4 Shift+4 = gae-gae in one cell)
  *   Alt+1 ... 9          grace stroke before the stroke
  *   R                    roll (kkwaenggwari: garreureu...); Shift+R: half a cell
- *   0                    leave the cell empty and move on; Shift+0: half a cell
+ *   0                    put an empty cell in here (the rest of the line moves back)
+ *                        and move on; Shift+0: empty half a cell
  *   /                    half-cell mode on / off
  *   [ / ]                up / down triangle on the stroke
  *   -                    shade the cell (gungchae)
@@ -34,6 +38,9 @@ import {
  *   Up / Down            previous / next instrument (also Alt+Up / Alt+Down, PageUp / PageDown); Ctrl+Up / Ctrl+Down: row
  *   Home / End           first / last cell of the row
  *   Backspace / Delete   clear the previous / current cell
+ *   Insert               put an empty cell here, moving the rest of the line back
+ *                        (as many as the dragged cells, on every dragged line)
+ *   Ctrl+Delete          remove the cell (or dragged cells), moving the rest forward
  *   L                    write lyrics (chant) under the cells
  */
 /**
@@ -97,7 +104,12 @@ export function handleSamulKey(e: KeyboardEvent): boolean {
       backspace();
       return true;
     case 'Delete':
-      clearCell(false);
+      if (ctrl) removeCells();
+      else clearCell(false);
+      return true;
+    case 'Insert':
+      if (ctrl) return false;
+      insertBlankCells();
       return true;
     default:
       break;
@@ -149,7 +161,7 @@ function digitKey(e: KeyboardEvent, d: string): boolean {
     if (e.altKey) return false;
     if (firstPress(e)) {
       if (e.shiftKey) inputHalfStroke(null);
-      else clearCell(true);
+      else typeBlankCell();
     }
     return true;
   }

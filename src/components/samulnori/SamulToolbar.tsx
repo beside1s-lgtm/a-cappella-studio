@@ -2,16 +2,18 @@ import { memo, useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useEditor } from '../../store/projectStore';
 import {
-  clearCell,
   copyCells,
   dynamicAtCursor,
   pasteCells,
   editSection,
   inputStroke,
+  insertBlankCells,
+  removeCells,
   setRowNoteText,
   setRowRepeat,
   shadeCell,
   toggleAccent,
+  typeBlankCell,
   useSamul,
 } from '../../samulnori/samulStore';
 import { CELL, HALF, cellsPerRow, defaultGroups, eventAt, readRow, sectionStartingAt, strokeCode } from '../../samulnori/grid';
@@ -148,8 +150,26 @@ export const SamulToolbar = memo(function SamulToolbar() {
             <Kbd>{s.key}</Kbd>
           </button>
         ))}
-        <button type="button" onMouseDown={keepFocus} onClick={() => clearCell(true)} className={`${btn} ${off}`} title={t('Empty cell (0)')}>
+        <button type="button" onMouseDown={keepFocus} onClick={() => typeBlankCell()} className={`${btn} ${off}`} title={t('Put an empty cell in here; the cells after it move back (0)')}>
           {t('Empty')} <Kbd>0</Kbd>
+        </button>
+        <button
+          type="button"
+          onMouseDown={keepFocus}
+          onClick={() => insertBlankCells()}
+          className={`${btn} ${off}`}
+          title={t('Insert an empty cell at the cursor; the cells after it move back (Insert). With cells dragged, inserts that many on every dragged line')}
+        >
+          {t('Insert cell')} <Kbd>Ins</Kbd>
+        </button>
+        <button
+          type="button"
+          onMouseDown={keepFocus}
+          onClick={() => removeCells()}
+          className={`${btn} ${off}`}
+          title={t('Remove the cursor cell (or the dragged cells); the cells after it move forward (Ctrl+Delete)')}
+        >
+          {t('Remove cell')} <Kbd>Ctrl+Del</Kbd>
         </button>
         <div className="mx-1 h-5 w-px shrink-0 bg-slate-700" />
         <button type="button" onMouseDown={keepFocus} onClick={() => useSamul.getState().toggleHalfMode()} className={`${btn} ${ui.halfMode ? on : off}`} title={t('Half-cell input (/)')}>

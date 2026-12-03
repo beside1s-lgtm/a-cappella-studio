@@ -1,6 +1,6 @@
 import { create, type StoreApi } from 'zustand';
 import type { Measure, SamulDynamic, SamulSection, ScoreProject } from '../types/score';
-import { createMeasure } from '../lib/factory';
+import { createMeasure, uid } from '../lib/factory';
 import { useEditor } from '../store/projectStore';
 import {
   CELL,
@@ -11,6 +11,7 @@ import {
   mapCellEvent,
   putCells,
   readRow,
+  rowEvents,
   setDynamic,
   setRepeat,
   setLyric,
@@ -475,4 +476,110 @@ export function pasteCells() {
       : tr('Pasted {count} cells', { count: len }),
   });
   useSamul.setState({ cell: Math.min(cells - 1, end - row * cells), part: ui.halfMode ? 1 : 0, sel: null });
+}
+
+/* ------------------------------------------------------------------ */
+/* Inserting and removing cells                                        */
+/* ------------------------------------------------------------------ */
+
+/** Samulnori keeps time with empty cells, so a cell counts as written only with a stroke, shading or a lyric. */
+function cellWritten(c: Cell): boolean {
+  const evs = c.kind === 'full' ? [c.e] : [c.a, c.b];
+  return evs.some((e) => e.kind === 'note' || e.shade || e.lyric || e.grace);
+}
+
+const blankCell = (): Cell => ({ kind: 'full', e: { id: uid('r'), kind: 'rest', duration: '8', dots: 0 } });
+
+/**
+ * Lines and cells a cell insert / remove acts on: the dragged cells (every
+ * instrument line in the drag, as many cells as it is wide), or else the
+ * cursor cell on the cursor line.
+ */
+function editSpan() {
+  const { ed, track, ui, cells, mi } = ctx();
+  if (!track) return null;
+  if (ui.sel) {
+    const { t0, t1, p0, p1 } = selectionBounds(ui.sel, cells);
+    return { ed, ui, cells, lines: ed.project.tracks.slice(t0, t1 + 1).map((t) => t.id), start: p0, count: p1 - p0 + 1 };
+  }
+  return { ed, ui, cells, lines: [track.id], start: mi * cells + ui.cell, count: 1 };
+}
+
+/**
+ * Rewrites the given lines from `start` on with `edit` applied to the whole
+ * line (every row joined end to end). Rows are added at the end when written
+ * cells run past the last row; empty cells pushed off the end are dropped.
+ */
+function shiftLines(edit: (flat: Cell[]) => void) {
+  const span = editSpan();
+  if (!span) return;
+  const { ed, ui, cells, lines, start } = span;
+  const rows = ed.project.measureCount;
+  const flats = new Map<string, Cell[]>();
+  let needRows = rows;
+  for (const t of ed.project.tracks) {
+    if (!lines.includes(t.id)) continue;
+    const flat: Cell[] = [];
+    for (let r = 0; r < rows; r++) flat.push(...readRow(t.measures[r] ?? createMeasure(), cells));
+    edit(flat);
+    let last = flat.length - 1;
+    while (last >= 0 && !cellWritten(flat[last])) last--;
+    needRows = Math.max(needRows, Math.ceil((last + 1) / cells));
+    flats.set(t.id, flat);
+  }
+  const add = needRows - rows;
+  const startRow = Math.floor(start / cells);
+  const tracks = ed.project.tracks.map((t) => {
+    const measures = add > 0 ? [...t.measures, ...Array.from({ length: add }, () => createMeasure())] : t.measures.slice();
+    const flat = flats.get(t.id);
+    if (!flat) return add > 0 ? { ...t, measures } : t;
+    while (flat.length < needRows * cells) flat.push(blankCell());
+    for (let r = startRow; r < needRows; r++) {
+      measures[r] = { ...measures[r], events: rowEvents(flat.slice(r * cells, (r + 1) * cells)) };
+    }
+    return { ...t, measures };
+  });
+  useEditor.setState({ project: { ...ed.project, measureCount: needRows, tracks } });
+  // The cursor goes to the first cell that moved (the new empty cell after an insert).
+  const ti = ed.project.tracks.findIndex((t) => t.id === lines[0]);
+  const row = Math.floor(start / cells);
+  useEditor.getState().setCursor(tracks[ti].id, row, 0);
+  useSamul.setState({ cell: start - row * cells, part: ui.halfMode ? 1 : 0, sel: null });
+}
+
+/**
+ * Inserts empty cells at the cursor cell (or as many as the dragged cells,
+ * on every dragged instrument line); the rest of the line moves back.
+ */
+export function insertBlankCells(advance = false) {
+  const span = editSpan();
+  if (!span) return;
+  const { count } = span;
+  shiftLines((flat) => {
+    const at = Math.min(span.start, flat.length);
+    flat.splice(at, 0, ...Array.from({ length: count }, blankCell));
+  });
+  if (advance) moveCell(useSamul.getState().halfMode ? count * 2 : count);
+  else status(tr('Inserted {count} empty cell(s); the cells after them moved back', { count }), 'info');
+}
+
+/**
+ * The 0 key: samulnori counts beats with empty cells, so an empty cell is put
+ * in at the cursor (what follows moves back) and the cursor steps past it.
+ * On the second half of a cell only that half is emptied, as before.
+ */
+export function typeBlankCell() {
+  if (useSamul.getState().part === 2) clearCell(true);
+  else insertBlankCells(true);
+}
+
+/** Removes the cursor cell (or the dragged cells); the rest of the line moves forward. */
+export function removeCells() {
+  const span = editSpan();
+  if (!span) return;
+  const { count } = span;
+  shiftLines((flat) => {
+    flat.splice(span.start, count);
+  });
+  status(tr('Removed {count} cell(s); the cells after them moved forward', { count }), 'info');
 }
