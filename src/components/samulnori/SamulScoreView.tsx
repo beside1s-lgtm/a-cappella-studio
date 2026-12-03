@@ -100,6 +100,9 @@ const BarView = memo(function BarView({
 
 const RUNNING = new Set(['countIn', 'playing', 'recording']);
 
+/** Distance from the view edge (px) where a cell drag starts scrolling. */
+const EDGE = 40;
+
 /**
  * Playback line over the instrument lines, moved in the DOM from a
  * requestAnimationFrame loop on the engine clock (no React re-render). The
@@ -310,7 +313,13 @@ export const SamulScoreView = memo(function SamulScoreView({ onlyTrackId, readOn
         ui.setSel({ anchor, focus: here });
         setPicker(false);
       }
-      const move = (ev: MouseEvent) => {
+      const start = { x: e.clientX, y: e.clientY };
+      let last = start;
+      // A plain click on a cell near the edge must not scroll: only a real drag does.
+      let dragging = false;
+      const move = (ev: { clientX: number; clientY: number }) => {
+        last = { x: ev.clientX, y: ev.clientY };
+        if (Math.abs(last.x - start.x) + Math.abs(last.y - start.y) > 4) dragging = true;
         const p = posAt.current(ev.clientX, ev.clientY);
         if (!p) return;
         const same = p.ti === anchor.ti && p.mi === anchor.mi && p.cell === anchor.cell;
@@ -321,7 +330,31 @@ export const SamulScoreView = memo(function SamulScoreView({ onlyTrackId, readOn
         useSamul.getState().setSel({ anchor, focus: p });
         setPicker(false);
       };
+      // Near an edge of the view the score scrolls on, so a drag can reach cells off screen.
+      let raf = 0;
+      const edgeScroll = () => {
+        const view = scrollRef.current;
+        if (view && dragging) {
+          const r = view.getBoundingClientRect();
+          const speed = (d: number) => Math.min(24, Math.ceil((EDGE - d) / 3));
+          const l = last.x - (r.left + NAME_W + LINE_PAD);
+          const rr = r.right - last.x;
+          const t = last.y - r.top;
+          const b = r.bottom - last.y;
+          const dx = l < EDGE ? -speed(Math.max(0, l)) : rr < EDGE ? speed(Math.max(0, rr)) : 0;
+          const dy = t < EDGE ? -speed(Math.max(0, t)) : b < EDGE ? speed(Math.max(0, b)) : 0;
+          if (dx || dy) {
+            const before = [view.scrollLeft, view.scrollTop];
+            view.scrollLeft += dx;
+            view.scrollTop += dy;
+            if (view.scrollLeft !== before[0] || view.scrollTop !== before[1]) move({ clientX: last.x, clientY: last.y });
+          }
+        }
+        raf = requestAnimationFrame(edgeScroll);
+      };
+      raf = requestAnimationFrame(edgeScroll);
       const up = () => {
+        cancelAnimationFrame(raf);
         window.removeEventListener('mousemove', move);
         window.removeEventListener('mouseup', up);
       };

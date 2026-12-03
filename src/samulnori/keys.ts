@@ -1,6 +1,8 @@
 import {
   backspace,
+  cellsInRow,
   clearCell,
+  extendSelection,
   inputGrace,
   inputHalfStroke,
   inputStroke,
@@ -37,6 +39,8 @@ import {
  *   Left / Right         previous / next cell (half cell in half mode); Ctrl: row
  *   Up / Down            previous / next instrument (also Alt+Up / Alt+Down, PageUp / PageDown); Ctrl+Up / Ctrl+Down: row
  *   Home / End           first / last cell of the row
+ *   Shift+arrows         select a block of cells from the cursor (to copy); Shift+Ctrl+Left / Right:
+ *                        a whole row at a time; Shift+Home / End: to the start / end of the row
  *   Backspace / Delete   clear the previous / current cell
  *   Insert               put an empty cell here, moving the rest of the line back
  *                        (as many as the dragged cells, on every dragged line)
@@ -71,6 +75,7 @@ export function handleSamulKey(e: KeyboardEvent): boolean {
   // Numpad digits are strokes even with NumLock off (then e.key is End, ArrowDown, ...).
   const pad = /^Numpad([0-9])$/.exec(e.code);
   if (pad && !ctrl) return digitKey(e, pad[1]);
+  if (e.shiftKey && !e.altKey && blockKey(e, ctrl)) return true;
   switch (e.key) {
     case 'ArrowLeft':
       if (ctrl) moveRow(-1);
@@ -146,6 +151,34 @@ export function handleSamulKey(e: KeyboardEvent): boolean {
   // Use the physical key: Shift changes the character (Shift+1 is "!").
   if (!digit) return false;
   return digitKey(e, digit[1]);
+}
+
+/** Shift+arrow / Home / End: grows the selected block (false for other keys). */
+function blockKey(e: KeyboardEvent, ctrl: boolean): boolean {
+  const { cell } = useSamul.getState();
+  const row = cellsInRow();
+  switch (e.key) {
+    case 'ArrowLeft':
+      extendSelection(ctrl ? -row : -1, 0);
+      return true;
+    case 'ArrowRight':
+      extendSelection(ctrl ? row : 1, 0);
+      return true;
+    case 'ArrowUp':
+      extendSelection(0, -1);
+      return true;
+    case 'ArrowDown':
+      extendSelection(0, 1);
+      return true;
+    case 'Home':
+      extendSelection(-cell, 0);
+      return true;
+    case 'End':
+      extendSelection(row - 1 - cell, 0);
+      return true;
+    default:
+      return false;
+  }
 }
 
 /** Plain: whole cell; Shift: half a cell; Alt: grace stroke before the stroke. */

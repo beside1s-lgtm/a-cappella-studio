@@ -225,6 +225,30 @@ export function moveCell(delta: number) {
   useSamul.getState().place(track.id, row, cell, part);
 }
 
+/** Cells in one row (bar) of the open score. */
+export function cellsInRow(): number {
+  return ctx().cells;
+}
+
+/**
+ * Shift+arrows: grows the dragged-cell block from the cursor. The cursor moves
+ * by whole cells (dCells, across rows) or instruments (dTracks) and the block
+ * runs from where it started to the cursor; the view follows the cursor.
+ */
+export function extendSelection(dCells: number, dTracks: number) {
+  const { ed, track, ui, cells, mi } = ctx();
+  if (!track) return;
+  const ti = ed.project.tracks.indexOf(track);
+  const anchor = ui.sel?.anchor ?? { ti, mi, cell: ui.cell };
+  const last = ed.project.measureCount * cells - 1;
+  const p = Math.max(0, Math.min(last, mi * cells + ui.cell + dCells));
+  const nti = Math.max(0, Math.min(ed.project.tracks.length - 1, ti + dTracks));
+  const focus = { ti: nti, mi: Math.floor(p / cells), cell: p % cells };
+  useSamul.getState().place(ed.project.tracks[nti].id, focus.mi, focus.cell, ui.halfMode ? 1 : 0);
+  const same = focus.ti === anchor.ti && focus.mi === anchor.mi && focus.cell === anchor.cell;
+  useSamul.setState({ sel: same ? null : { anchor, focus } });
+}
+
 export function moveRow(delta: number) {
   const { ed, track, ui } = ctx();
   if (!track) return;
