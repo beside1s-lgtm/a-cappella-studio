@@ -1275,6 +1275,8 @@ export const useEditor = create<EditorState>()((set, get) => {
         cursor: { measureIndex: 0, index: 0 },
         cursorPitch: pitchNear(track, { measureIndex: 0, index: 0 }, defaultCursorPitch(track.clef)),
         lyricEdit: null,
+        // Samulnori has one view: a leftover choir-grid tab would keep the keys off.
+        ...(project.mode === 'samulnori' ? { view: 'editor' as const } : {}),
         status: status ?? null,
         statusTone: 'info',
       });
