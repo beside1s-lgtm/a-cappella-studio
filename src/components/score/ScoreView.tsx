@@ -110,7 +110,7 @@ export function ScoreView({ onlyTrackId, scale }: Props) {
       style={{ scrollPaddingLeft: gutter + 8, scrollPaddingRight: 24 }}
     >
       <div ref={innerRef} className="relative w-max min-w-full py-6 pr-6">
-        <Playhead containerRef={innerRef} />
+        <Playhead containerRef={innerRef} pinnedLeft={gutter} />
         <LiveTestFeedback containerRef={innerRef} pinnedLeft={gutter} />
         <div className="flex" style={{ minHeight: height }}>
           <div className="sticky left-0 z-20 shrink-0 bg-[#FAF9F6]" style={{ width: gutter }}>

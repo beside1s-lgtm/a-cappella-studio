@@ -14,6 +14,7 @@ import { PLAYER_ONLY } from '../../mobile/playerMode';
 import { MIX_BUTTONS_W, PlayerPartLabel } from '../player/PartMixButtons';
 import { jumpToCursorBar } from '../layout/TransportControls';
 import { LiveTestFeedback, type LiveGeometry } from '../score/LiveTestFeedback';
+import { followPlayhead } from '../score/followPlayhead';
 import { useLiveTest } from '../../store/liveTestStore';
 
 /**
@@ -101,9 +102,8 @@ const RUNNING = new Set(['countIn', 'playing', 'recording']);
 
 /**
  * Playback line over the instrument lines, moved in the DOM from a
- * requestAnimationFrame loop on the engine clock (no React re-render). When
- * the playing bar leaves the view, the view scrolls so the bar starts at the
- * left edge, next to the pinned names.
+ * requestAnimationFrame loop on the engine clock (no React re-render). The
+ * view scrolls along so the playing cell stays in the middle (followPlayhead).
  */
 function SamulPlayhead({
   scrollRef,
@@ -126,23 +126,17 @@ function SamulPlayhead({
   useEffect(() => {
     if (!running) return;
     let raf = 0;
-    let lastMeasure = -1;
+    const view = scrollRef.current;
+    const follower = view ? followPlayhead(view) : null;
     const step = () => {
       const line = lineRef.current;
-      const view = scrollRef.current;
       const pos = engine.getPlayhead();
       const x = pos ? xOf.current(pos.measureIndex, pos.tick) : null;
-      if (line && view && pos && x !== null) {
+      if (line && pos && x !== null) {
         line.style.transform = `translateX(${NAME_W + x}px)`;
         line.style.display = 'block';
-        if (pos.measureIndex !== lastMeasure) {
-          lastMeasure = pos.measureIndex;
-          const barX = xOf.current(pos.measureIndex, 0) ?? x;
-          const visible = view.clientWidth - NAME_W - 24;
-          if (barX < view.scrollLeft || barX + 40 > view.scrollLeft + visible) {
-            view.scrollTo({ left: barX, behavior: 'smooth' });
-          }
-        }
+        // Keep the playing cell in the middle of the view.
+        follower?.follow(line.getBoundingClientRect().left, NAME_W + LINE_PAD);
       } else if (line) {
         line.style.display = 'none';
       }
@@ -151,6 +145,7 @@ function SamulPlayhead({
     raf = requestAnimationFrame(step);
     return () => {
       cancelAnimationFrame(raf);
+      follower?.dispose();
       if (lineRef.current) lineRef.current.style.display = 'none';
     };
   }, [running, scrollRef, xOf]);
